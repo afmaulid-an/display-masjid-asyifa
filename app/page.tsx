@@ -203,8 +203,13 @@ export default function MasjidDisplayPage() {
   }, [transaksi]);
 
   const sholatBerikutnya = useMemo(() => {
-    if (!jadwal || !now) return { nama: "-", waktu: "--:--" };
-    const jamMenit = now.toTimeString().slice(0, 5);
+    if (!jadwal || !now || jadwal.subuh === "--:--") {
+      return { nama: "Memuat", waktu: "--:--" };
+    }
+    const jam = String(now.getHours()).padStart(2, "0");
+    const menit = String(now.getMinutes()).padStart(2, "0");
+    const jamMenit = `${jam}:${menit}`;
+
     const list = [
       { nama: "Subuh", waktu: jadwal.subuh },
       { nama: "Syuruq", waktu: jadwal.syuruq },
@@ -212,7 +217,9 @@ export default function MasjidDisplayPage() {
       { nama: "Ashar", waktu: jadwal.ashar },
       { nama: "Maghrib", waktu: jadwal.maghrib },
       { nama: "Isya", waktu: jadwal.isya },
-    ];
+    ].filter((item) => /^\d{2}:\d{2}$/.test(item.waktu));
+
+    if (list.length === 0) return { nama: "Memuat", waktu: "--:--" };
     return list.find((item) => item.waktu > jamMenit) || list[0];
   }, [jadwal, now]);
 
