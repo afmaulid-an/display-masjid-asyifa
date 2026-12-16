@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Skala proporsional: 14px di laptop, ~20px di TV 1080p, hingga 36px di TV 55 inch 4K */
+@media (min-width: 1024px) {
+  html.tv-scale {
+    font-size: clamp(14px, 1.05vw, 36px);
+  }
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(-100%);
+  }
+}
+
+.animate-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: marquee 28s linear infinite;
+}
