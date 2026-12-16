@@ -15,19 +15,78 @@ export interface LokasiKHGT {
   display_name: string;
 }
 
-const BASE_API = "https://api-khgt.muhammadiyah.or.id/api";
-
 function ambilJam(val: unknown): string {
-  if (typeof val !== "string") return "--:--";
-  const match = val.match(/(\d{2}:\d{2})/);
-  return match ? match[1] : val.slice(0, 5);
+  if (typeof val === "string") {
+    const match = val.match(/(\d{1,2}:\d{2})/);
+    if (match) {
+      const [h, m] = match[1].split(":");
+      return `${h.padStart(2, "0")}:${m}`;
+    }
+  }
+  if (val && typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    return ambilJam(obj.time ?? obj.formatted ?? obj.waktu ?? obj.value);
+  }
+  return "--:--";
+}
+
+function cariFieldWaktu(
+  obj: Record<string, unknown>,
+  kandidat: string[]
+): string {
+  for (const key of Object.keys(obj)) {
+    if (kandidat.includes(key.toLowerCase())) {
+      const hasil = ambilJam(obj[key]);
+      if (hasil !== "--:--") return hasil;
+    }
+  }
+  return "--:--";
+}
+
+function ekstrakJadwalRekursif(
+  node: unknown,
+  tanggalISO: string,
+  depth = 0
+): Record<string, unknown> | null {
+  if (!node || typeof node !== "object" || depth > 5) return null;
+
+  if (Array.isArray(node)) {
+    const cocokTanggal = node.find((item) => {
+      if (!item || typeof item !== "object") return false;
+      const rec = item as Record<string, unknown>;
+      return (
+        String(rec.date || rec.tanggal || rec.gregorian || "").startsWith(
+          tanggalISO
+        )
+      );
+    });
+    return (
+      ekstrakJadwalRekursif(cocokTanggal || node[0], tanggalISO, depth + 1) ||
+      null
+    );
+  }
+
+  const rec = node as Record<string, unknown>;
+  const subuh = cariFieldWaktu(rec, ["subuh", "fajr", "shubuh"]);
+  const maghrib = cariFieldWaktu(rec, ["maghrib", "magrib"]);
+
+  if (subuh !== "--:--" && maghrib !== "--:--") {
+    return rec;
+  }
+
+  for (const val of Object.values(rec)) {
+    const ditemukan = ekstrakJadwalRekursif(val, tanggalISO, depth + 1);
+    if (ditemukan) return ditemukan;
+  }
+
+  return null;
 }
 
 export async function cariLokasiKHGT(keyword: string): Promise<LokasiKHGT[]> {
-  const res = await fetch(`${BASE_API}/sholat/search`, {
+  const res = await fetch("/api/khgt", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ q: keyword }),
+    body: JSON.stringify({ action: "search", q: keyword }),
   });
   if (!res.ok) return [];
   const json = await res.json();
@@ -44,53 +103,40 @@ export async function fetchJadwalKHGT(
   lng: number,
   tanggalISO: string
 ): Promise<JadwalSholatHarian | null> {
-  const cacheKey = `khgt_cache_${lat}_${lng}_${tanggalISO}`;
+  const cacheKey = `khgt_v2_${lat}_${lng}_${tanggalISO}`;
 
   try {
-    const [resSholat, resCal] = await Promise.all([
-      fetch(`${BASE_API}/sholat/schedule`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lat,
-          lng,
-          date: tanggalISO,
-          mode: "daily",
-        }),
+    const res = await fetch("/api/khgt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "schedule",
+        lat,
+        lng,
+        date: tanggalISO,
       }),
-      fetch(`${BASE_API}/calendar/today?date=${tanggalISO}`),
-    ]);
+    });
 
-    const jsonSholat = await resSholat.json();
-    const jsonCal = resCal.ok ? await resCal.json() : null;
+    if (!res.ok) throw new Error("Gagal memuat API proxy KHGT");
+    const { sholat: jsonSholat, calendar: jsonCal } = await res.json();
 
-    const rawData = Array.isArray(jsonSholat?.data)
-      ? jsonSholat.data[0]
-      : jsonSholat?.data?.times || jsonSholat?.data || {};
-
-    const times = rawData?.times || rawData?.jadwal || rawData;
+    const timesObj = ekstrakJadwalRekursif(jsonSholat, tanggalISO) || {};
 
     const hasil: JadwalSholatHarian = {
-      subuh: ambilJam(times.subuh ?? times.fajr ?? times.Subuh ?? times.Fajr),
-      syuruq: ambilJam(
-        times.syuruq ??
-          times.terbit ??
-          times.sunrise ??
-          times.Syuruq ??
-          times.Sunrise
-      ),
-      dzuhur: ambilJam(
-        times.dzuhur ?? times.zuhur ?? times.dhuhr ?? times.Dzuhur ?? times.Dhuhr
-      ),
-      ashar: ambilJam(
-        times.ashar ?? times.asar ?? times.asr ?? times.Ashar ?? times.Asr
-      ),
-      maghrib: ambilJam(times.maghrib ?? times.Maghrib),
-      isya: ambilJam(times.isya ?? times.isha ?? times.Isya ?? times.Isha),
+      subuh: cariFieldWaktu(timesObj, ["subuh", "fajr", "shubuh"]),
+      syuruq: cariFieldWaktu(timesObj, [
+        "syuruq",
+        "terbit",
+        "sunrise",
+        "syuru",
+      ]),
+      dzuhur: cariFieldWaktu(timesObj, ["dzuhur", "zuhur", "dhuhr", "dhuhur"]),
+      ashar: cariFieldWaktu(timesObj, ["ashar", "asar", "asr"]),
+      maghrib: cariFieldWaktu(timesObj, ["maghrib", "magrib"]),
+      isya: cariFieldWaktu(timesObj, ["isya", "isha"]),
       hijriah:
         jsonCal?.data?.hijri_formatted ||
-        rawData?.hijri_formatted ||
-        "Kalender Hijriah KHGT",
+        String(timesObj.hijri_formatted || "Kalender Hijriah KHGT"),
       masehi:
         jsonCal?.data?.masehi_formatted ||
         new Date(tanggalISO).toLocaleDateString("id-ID", {
