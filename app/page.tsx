@@ -57,7 +57,7 @@ export default function MasjidDisplayPage() {
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
   const [jadwal, setJadwal] = useState<JadwalSholatHarian | null>(null);
 
-  const [now, setNow] = useState<Date>(new Date());
+  const [now, setNow] = useState<Date | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
   const [iqomahMode, setIqomahMode] = useState<{
     aktif: boolean;
@@ -115,14 +115,16 @@ export default function MasjidDisplayPage() {
     };
   }, [loadSemuaData]);
 
-  const tanggalHariIni = formatTanggalLokal(now);
+  const tanggalHariIni = now ? formatTanggalLokal(now) : "";
   useEffect(() => {
+    if (!tanggalHariIni) return;
     fetchJadwalKHGT(settings.lat, settings.lng, tanggalHariIni).then((data) => {
       if (data) setJadwal(data);
     });
   }, [settings.lat, settings.lng, tanggalHariIni]);
 
   useEffect(() => {
+    setNow(new Date());
     const timer = setInterval(() => {
       const current = new Date();
       setNow(current);
@@ -201,7 +203,7 @@ export default function MasjidDisplayPage() {
   }, [transaksi]);
 
   const sholatBerikutnya = useMemo(() => {
-    if (!jadwal) return { nama: "-", waktu: "--:--" };
+    if (!jadwal || !now) return { nama: "-", waktu: "--:--" };
     const jamMenit = now.toTimeString().slice(0, 5);
     const list = [
       { nama: "Subuh", waktu: jadwal.subuh },
@@ -274,18 +276,20 @@ export default function MasjidDisplayPage() {
             </div>
             <div className="text-xs lg:text-sm text-slate-300">
               {jadwal?.masehi ||
-                now.toLocaleDateString("id-ID", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
+                (now
+                  ? now.toLocaleDateString("id-ID", {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })
+                  : "Memuat tanggal...")}
             </div>
           </div>
 
           <div className="bg-slate-900 border border-emerald-500/40 px-4 py-1.5 rounded-xl text-center">
             <div className="text-3xl lg:text-4xl font-mono font-extrabold text-emerald-400 leading-none">
-              {now.toTimeString().slice(0, 8)}
+              {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
             </div>
             <div className="text-[0.65rem] uppercase tracking-wider text-slate-400 mt-1">
               Berikutnya:{" "}
