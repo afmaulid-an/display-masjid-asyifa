@@ -236,27 +236,23 @@ export default function MasjidDisplayPage() {
       ? runningTexts.map((r) => r.teks).join("   ✦   ")
       : `Selamat datang di ${settings.nama_masjid} — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.`;
 
-  if (iqomahMode.aktif) {
-    const menit = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
-    const detik = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
-    return (
-      <div className="min-h-screen w-screen bg-gradient-to-br from-emerald-950 via-slate-950 to-emerald-900 flex flex-col items-center justify-center p-8 text-center">
-        <p className="text-2xl uppercase tracking-widest text-emerald-400 font-semibold mb-3">
-          Menuju Iqomah Sholat {iqomahMode.sholat} — {settings.nama_masjid}
-        </p>
-        <div className="text-8xl md:text-9xl font-mono font-extrabold text-white tracking-wider my-6 bg-slate-900/70 px-10 py-6 rounded-3xl border border-emerald-500/40 shadow-2xl">
-          {menit}:{detik}
-        </div>
-        <p className="text-xl text-slate-300 max-w-2xl">
-          Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.
-        </p>
-      </div>
-    );
-  }
+  const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
+  const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
 
-  return (
+  return iqomahMode.aktif ? (
+    <div className="min-h-screen w-screen bg-gradient-to-br from-emerald-950 via-slate-950 to-emerald-900 flex flex-col items-center justify-center p-8 text-center">
+      <p className="text-2xl uppercase tracking-widest text-emerald-400 font-semibold mb-3">
+        Menuju Iqomah Sholat {iqomahMode.sholat} — {settings.nama_masjid}
+      </p>
+      <div className="text-8xl md:text-9xl font-mono font-extrabold text-white tracking-wider my-6 bg-slate-900/70 px-10 py-6 rounded-3xl border border-emerald-500/40 shadow-2xl">
+        {menitIqomah}:{detikIqomah}
+      </div>
+      <p className="text-xl text-slate-300 max-w-2xl">
+        Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.
+      </p>
+    </div>
+  ) : (
     <div className="min-h-screen lg:h-screen w-full flex flex-col justify-between bg-slate-950 lg:overflow-hidden">
-      {/* HEADER */}
       <header className="flex flex-col md:flex-row items-center justify-between px-6 py-3 bg-gradient-to-r from-emerald-950 via-slate-900 to-slate-950 border-b border-emerald-800/40 gap-2">
         <div className="flex items-center gap-3 text-center md:text-left">
           <div>
@@ -312,9 +308,7 @@ export default function MasjidDisplayPage() {
         </div>
       </header>
 
-      {/* KONTEN UTAMA (TENGAH) */}
       <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0">
-        {/* AREA MEDIA & GRAFIK (8 KOLOM) */}
         <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 shadow-xl">
           {activeSlide.kind === "grafik" ? (
             <KasChart transaksi={transaksi} />
@@ -365,7 +359,6 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS & PENGUMUMAN TEKS (4 KOLOM) */}
         <aside className="lg:col-span-4 flex flex-col gap-4 min-h-0">
           <div className="bg-gradient-to-br from-emerald-900/50 to-slate-900 border border-emerald-700/40 rounded-2xl p-4 shadow-lg">
             <div className="flex items-center justify-between text-emerald-300 mb-1">
@@ -379,4 +372,89 @@ export default function MasjidDisplayPage() {
             <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-700/60 text-xs">
               <div>
                 <span className="text-slate-400 block">Total Pemasukan</span>
-                <span className="text-emerald-400
+                <span className="text-emerald-400 font-bold text-sm">
+                  + {formatRupiah(ringkasanKas.totalMasuk)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Total Debet / Keluar</span>
+                <span className="text-rose-400 font-bold text-sm">
+                  - {formatRupiah(ringkasanKas.totalDebet)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col min-h-0 overflow-hidden">
+            <h2 className="text-sm uppercase tracking-wider font-bold text-amber-400 flex items-center gap-2 mb-3">
+              <Megaphone className="w-4 h-4" /> Informasi & Pengumuman
+            </h2>
+            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+              {pengumuman.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Belum ada pengumuman aktif.
+                </p>
+              ) : (
+                pengumuman.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-slate-800/70 border-l-4 border-emerald-500 rounded-r-xl p-3"
+                  >
+                    <h3 className="font-bold text-white text-base leading-snug">
+                      {item.judul}
+                    </h3>
+                    <p className="text-xs lg:text-sm text-slate-300 mt-1 whitespace-pre-line">
+                      {item.isi}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      <section className="px-4 pb-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {[
+            { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
+            { nama: "Syuruq", waktu: jadwal?.syuruq || "--:--" },
+            { nama: "Dzuhur", waktu: jadwal?.dzuhur || "--:--" },
+            { nama: "Ashar", waktu: jadwal?.ashar || "--:--" },
+            { nama: "Maghrib", waktu: jadwal?.maghrib || "--:--" },
+            { nama: "Isya", waktu: jadwal?.isya || "--:--" },
+          ].map((item) => {
+            const isNext = sholatBerikutnya.nama === item.nama;
+            return (
+              <div
+                key={item.nama}
+                className={`rounded-xl px-4 py-2.5 text-center border transition ${
+                  isNext
+                    ? "bg-emerald-600 border-emerald-300 text-white shadow-lg shadow-emerald-950"
+                    : "bg-slate-900 border-slate-800 text-slate-200"
+                }`}
+              >
+                <div
+                  className={`text-xs uppercase tracking-wider font-semibold ${
+                    isNext ? "text-emerald-100" : "text-slate-400"
+                  }`}
+                >
+                  {item.nama}
+                </div>
+                <div className="text-2xl lg:text-3xl font-mono font-extrabold mt-0.5">
+                  {item.waktu}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <footer className="bg-emerald-950 border-t border-emerald-700/50 py-2 overflow-hidden">
+        <div className="animate-marquee text-base lg:text-lg font-medium text-emerald-100">
+          {teksBerjalanGabungan}
+        </div>
+      </footer>
+    </div>
+  );
+}
