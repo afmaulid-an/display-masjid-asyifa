@@ -274,7 +274,7 @@ export default function MasjidDisplayPage() {
       {/* Lapisan 2: Overlay Gradasi Transparan */}
       <div
         aria-hidden="true"
-        className="fixed inset-0 z-0 bg-gradient-to-b from-[#081829]/75 via-[#0d2238]/50 to-[#071524]/80"
+        className="fixed inset-0 z-0 bg-gradient-to-b from-[#081829]/40 via-[#0d2238]/40 to-[#071524]/50"
       />
 
       {/* HEADER */}
