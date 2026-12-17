@@ -41,7 +41,7 @@ export default function MasjidDisplayPage() {
     nama_masjid: "Masjid Asyifa",
     alamat: "Kota Lamongan, Kab. Lamongan, Jawa Timur",
     lokasi_nama: "Kota Lamongan, Jawa Timur",
-    lat: -7.1190,
+    lat: -7.119,
     lng: 112.4172,
     iqomah_subuh: 12,
     iqomah_dzuhur: 10,
@@ -101,13 +101,9 @@ export default function MasjidDisplayPage() {
 
     const channel = supabase
       .channel("display-masjid-asyifa-realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public" },
-        () => {
-          loadSemuaData();
-        }
-      )
+      .on("postgres_changes", { event: "*", schema: "public" }, () => {
+        loadSemuaData();
+      })
       .subscribe();
 
     return () => {
@@ -231,7 +227,7 @@ export default function MasjidDisplayPage() {
     }
   };
 
-  const activeSlide = daftarSlide[slideIndex % daftarSlide.length] || {
+  const activeSlide: SlideItem = daftarSlide[slideIndex % daftarSlide.length] || {
     kind: "grafik",
   };
 
@@ -383,91 +379,4 @@ export default function MasjidDisplayPage() {
             <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-700/60 text-xs">
               <div>
                 <span className="text-slate-400 block">Total Pemasukan</span>
-                <span className="text-emerald-400 font-bold text-sm">
-                  + {formatRupiah(ringkasanKas.totalMasuk)}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Total Debet / Keluar</span>
-                <span className="text-rose-400 font-bold text-sm">
-                  - {formatRupiah(ringkasanKas.totalDebet)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex-1 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col min-h-0 overflow-hidden">
-            <h2 className="text-sm uppercase tracking-wider font-bold text-amber-400 flex items-center gap-2 mb-3">
-              <Megaphone className="w-4 h-4" /> Informasi & Pengumuman
-            </h2>
-            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
-              {pengumuman.length === 0 ? (
-                <p className="text-sm text-slate-400">
-                  Belum ada pengumuman aktif.
-                </p>
-              ) : (
-                pengumuman.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-slate-800/70 border-l-4 border-emerald-500 rounded-r-xl p-3"
-                  >
-                    <h3 className="font-bold text-white text-base leading-snug">
-                      {item.judul}
-                    </h3>
-                    <p className="text-xs lg:text-sm text-slate-300 mt-1 whitespace-pre-line">
-                      {item.isi}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </aside>
-      </main>
-
-      {/* BAR JADWAL SHOLAT KHGT */}
-      <section className="px-4 pb-3">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-          {[
-            { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
-            { nama: "Syuruq", waktu: jadwal?.syuruq || "--:--" },
-            { nama: "Dzuhur", waktu: jadwal?.dzuhur || "--:--" },
-            { nama: "Ashar", waktu: jadwal?.ashar || "--:--" },
-            { nama: "Maghrib", waktu: jadwal?.maghrib || "--:--" },
-            { nama: "Isya", waktu: jadwal?.isya || "--:--" },
-          ].map((item) => {
-            const isNext = sholatBerikutnya.nama === item.nama;
-            return (
-              <div
-                key={item.nama}
-                className={`rounded-xl px-4 py-2.5 text-center border transition ${
-                  isNext
-                    ? "bg-emerald-600 border-emerald-300 text-white shadow-lg shadow-emerald-950"
-                    : "bg-slate-900 border-slate-800 text-slate-200"
-                }`}
-              >
-                <div
-                  className={`text-xs uppercase tracking-wider font-semibold ${
-                    isNext ? "text-emerald-100" : "text-slate-400"
-                  }`}
-                >
-                  {item.nama}
-                </div>
-                <div className="text-2xl lg:text-3xl font-mono font-extrabold mt-0.5">
-                  {item.waktu}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* FOOTER RUNNING TEXT */}
-      <footer className="bg-emerald-950 border-t border-emerald-700/50 py-2 overflow-hidden">
-        <div className="animate-marquee text-base lg:text-lg font-medium text-emerald-100">
-          {teksBerjalanGabungan}
-        </div>
-      </footer>
-    </div>
-  );
-}
+                <span className="text-emerald-400
