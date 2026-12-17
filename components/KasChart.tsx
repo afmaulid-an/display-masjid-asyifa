@@ -71,8 +71,8 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
           type: "line",
           label: "Saldo Akhir",
           data: dataSaldo.length ? dataSaldo : [0],
-          borderColor: "#38bdf8",
-          backgroundColor: "rgba(56, 189, 248, 0.15)",
+          borderColor: "#5aa3dc",
+          backgroundColor: "rgba(70, 136, 189, 0.25)",
           borderWidth: 3,
           tension: 0.35,
           fill: true,
@@ -102,7 +102,7 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     plugins: {
       legend: {
         labels: {
-          color: "#e2e8f0",
+          color: "#F0EFE0",
           font: { size: 14, weight: "bold" },
         },
       },
@@ -115,28 +115,28 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     },
     scales: {
       x: {
-        ticks: { color: "#cbd5e1", font: { size: 13 } },
-        grid: { color: "rgba(148, 163, 184, 0.1)" },
+        ticks: { color: "#F0EFE0", font: { size: 13 } },
+        grid: { color: "rgba(240, 239, 224, 0.12)" },
       },
       y: {
         ticks: {
-          color: "#cbd5e1",
+          color: "#F0EFE0",
           font: { size: 12 },
           callback: (val) => `Rp ${(Number(val) / 1000000).toFixed(1)} Jt`,
         },
-        grid: { color: "rgba(148, 163, 184, 0.15)" },
+        grid: { color: "rgba(240, 239, 224, 0.15)" },
       },
     },
   };
 
   return (
-    <div className="h-full w-full flex flex-col justify-between bg-slate-900/90 border border-slate-800 rounded-2xl p-5">
+    <div className="h-full w-full flex flex-col justify-between bg-[#091b2d]/60 backdrop-blur-md p-5">
       <div className="flex items-center justify-between mb-2">
         <div>
-          <h2 className="text-xl font-bold text-emerald-400">
+          <h2 className="text-xl font-bold text-[#7ec2f4] drop-shadow">
             Grafik Saldo & Arus Kas Masjid Asyifa
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#F0EFE0]/80">
             Rekapitulasi Pemasukan, Debet (Pengeluaran), dan Saldo 6 Bulan Terakhir
           </p>
         </div>
