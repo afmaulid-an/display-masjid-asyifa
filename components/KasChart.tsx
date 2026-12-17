@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -35,6 +35,13 @@ ChartJS.register(
 );
 
 export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
+  const [bodyFont, setBodyFont] = useState("Roboto, Arial, sans-serif");
+
+  useEffect(() => {
+    const computed = getComputedStyle(document.body).fontFamily;
+    if (computed) setBodyFont(computed);
+  }, []);
+
   const chartData: ChartData<"bar" | "line"> = useMemo(() => {
     const grouped: Record<string, { pemasukan: number; debet: number }> = {};
 
@@ -71,8 +78,8 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
           type: "line",
           label: "Saldo Akhir",
           data: dataSaldo.length ? dataSaldo : [0],
-          borderColor: "#5aa3dc",
-          backgroundColor: "rgba(70, 136, 189, 0.25)",
+          borderColor: "#1B5E94",
+          backgroundColor: "rgba(27, 94, 148, 0.18)",
           borderWidth: 3,
           tension: 0.35,
           fill: true,
@@ -81,14 +88,14 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
           type: "bar",
           label: "Pemasukan (Kredit)",
           data: dataPemasukan.length ? dataPemasukan : [0],
-          backgroundColor: "#10b981",
+          backgroundColor: "#059669",
           borderRadius: 6,
         },
         {
           type: "bar",
           label: "Pengeluaran (Debet)",
           data: dataDebet.length ? dataDebet : [0],
-          backgroundColor: "#f43f5e",
+          backgroundColor: "#E11D48",
           borderRadius: 6,
         },
       ],
@@ -102,11 +109,13 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     plugins: {
       legend: {
         labels: {
-          color: "#F0EFE0",
-          font: { size: 14, weight: "bold" },
+          color: "#0B2545",
+          font: { size: 13, weight: "bold", family: bodyFont },
         },
       },
       tooltip: {
+        titleFont: { family: bodyFont },
+        bodyFont: { family: bodyFont },
         callbacks: {
           label: (ctx) =>
             `${ctx.dataset.label}: ${formatRupiah(Number(ctx.raw || 0))}`,
@@ -115,28 +124,31 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     },
     scales: {
       x: {
-        ticks: { color: "#F0EFE0", font: { size: 13 } },
-        grid: { color: "rgba(240, 239, 224, 0.12)" },
+        ticks: { color: "#1E3A5F", font: { size: 12, weight: "bold", family: bodyFont } },
+        grid: { color: "rgba(11, 37, 69, 0.12)" },
       },
       y: {
         ticks: {
-          color: "#F0EFE0",
-          font: { size: 12 },
+          color: "#1E3A5F",
+          font: { size: 12, family: bodyFont },
           callback: (val) => `Rp ${(Number(val) / 1000000).toFixed(1)} Jt`,
         },
-        grid: { color: "rgba(240, 239, 224, 0.15)" },
+        grid: { color: "rgba(11, 37, 69, 0.14)" },
       },
     },
   };
 
   return (
-    <div className="h-full w-full flex flex-col justify-between bg-[#091b2d]/60 backdrop-blur-md p-5">
+    <div className="h-full w-full flex flex-col justify-between bg-[#FFEBCC]/70 backdrop-blur-md p-5">
       <div className="flex items-center justify-between mb-2">
         <div>
-          <h2 className="text-xl font-bold text-[#7ec2f4] drop-shadow">
-            Grafik Saldo & Arus Kas Masjid Asyifa
+          <h2
+            className="text-xl lg:text-2xl font-bold text-[#0B2545]"
+            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+          >
+            Grafik Saldo & Arus Kas Masjid Asy-Syifa&apos;
           </h2>
-          <p className="text-xs text-[#F0EFE0]/80">
+          <p className="text-xs lg:text-sm text-[#334E68] font-medium">
             Rekapitulasi Pemasukan, Debet (Pengeluaran), dan Saldo 6 Bulan Terakhir
           </p>
         </div>
