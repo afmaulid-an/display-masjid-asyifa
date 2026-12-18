@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 import {
   supabase,
   PengaturanMasjid,
@@ -9,40 +15,35 @@ import {
   MediaDisplay,
   TransaksiKas,
   formatRupiah,
-  KATEGORI_PEMASUKAN,
-  KATEGORI_PENGELUARAN,
 } from "@/lib/supabase";
-import { cariLokasiKHGT, LokasiKHGT } from "@/lib/khgt";
-import {
-  Search,
-  Plus,
-  Trash2,
-  LogOut,
-  Upload,
-  CheckCircle2,
-  Tv,
-} from "lucide-react";
+import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
+import KasChart from "@/components/KasChart";
+import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
+import { Megaphone, Maximize } from "lucide-react";
 
-type TransaksiKasRow = TransaksiKas & {
+type SlideItem =
+  | { kind: "grafik" }
+  | { kind: "media"; data: MediaDisplay };
+
+type TransaksiKasExtended = TransaksiKas & {
+  kategori?: string | null;
   uraian?: string | null;
   keterangan?: string | null;
+  created_at?: string | null;
 };
 
-async function kompresGambar(file: File): Promise<Blob> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.src = URL.createObjectURL(file);
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const maxWidth = 1600;
-      const scale = Math.min(1, maxWidth / img.width);
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      const ctx = canvas.getContext("2d");
-      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => resolve(blob || file), "image/jpeg", 0.82);
-    };
-  });
+function getKategoriBadgeClass(kategori: string): string {
+  const k = kategori.trim().toLowerCase();
+  if (k === "kegiatan masjid") {
+    return "bg-[#1D567D]/15 text-[#1D567D]";
+  }
+  if (k === "operasional") {
+    return "bg-[#3A886D]/15 text-[#27634E]";
+  }
+  if (k === "sosial & dakwah") {
+    return "bg-[#4082BA]/15 text-[#1B5E94]";
+  }
+  return "bg-slate-200/80 text-slate-700";
 }
 
 function formatTanggalLokal(date: Date): string {
@@ -52,23 +53,123 @@ function formatTanggalLokal(date: Date): string {
   return tahun + "-" + bulan + "-" + hari;
 }
 
-export default function AdminMasjidPage() {
-  const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [emailInput, setEmailInput] = useState("");
-  const [passwordInput, setPasswordInput] = useState("");
-  const [authError, setAuthError] = useState("");
-  const [notif, setNotif] = useState("");
+function formatMasehiLengkap(date: Date): string {
+  return date.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
-  const [tab, setTab] = useState<
-    "pengaturan" | "pengumuman" | "running" | "media" | "kas"
-  >("pengaturan");
+function bersihkanHijriah(teks?: string): string {
+  if (!teks) return "Kalender Hijriah";
+  const bersih = teks
+    .replace(/\s*\(?\bKHGT\b\)?\s*/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return bersih || "Kalender Hijriah";
+}
 
+function Mp4SlidePlayer({
+  mediaId,
+  url,
+  isActive,
+}: {
+  mediaId: string;
+  url: string;
+  isActive: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastSavedSecRef = useRef(-1);
+  const storageKey = "mp4_pos_" + mediaId;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (isActive) {
+      video.muted = true;
+      video.play().catch(() => {});
+    } else {
+      if (Number.isFinite(video.currentTime) && video.currentTime > 0) {
+        try {
+          localStorage.setItem(storageKey, String(video.currentTime));
+        } catch {
+          // abaikan jika storage tidak tersedia
+        }
+      }
+      video.pause();
+    }
+  }, [isActive, storageKey]);
+
+  const handleLoadedMetadata = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      const saved = Number(localStorage.getItem(storageKey) || "0");
+      if (
+        Number.isFinite(saved) &&
+        saved > 1 &&
+        Number.isFinite(video.duration) &&
+        saved < video.duration - 1
+      ) {
+        video.currentTime = saved;
+      }
+    } catch {
+      // abaikan jika storage tidak tersedia
+    }
+    if (isActive) {
+      video.muted = true;
+      video.play().catch(() => {});
+    }
+  };
+
+  const handleTimeUpdate = () => {
+    const video = videoRef.current;
+    if (!video || !isActive) return;
+    const sec = Math.floor(video.currentTime);
+    if (Number.isFinite(sec) && sec > 0 && sec !== lastSavedSecRef.current) {
+      lastSavedSecRef.current = sec;
+      try {
+        localStorage.setItem(storageKey, String(video.currentTime));
+      } catch {
+        // abaikan jika storage tidak tersedia
+      }
+    }
+  };
+
+  const wrapperClass =
+    "absolute inset-0 w-full h-full bg-[#0B2545] pointer-events-none flex items-center justify-center " +
+    (isActive ? "z-20" : "z-0");
+
+  return (
+    <div
+      aria-hidden={!isActive}
+      className={wrapperClass}
+      style={{ opacity: isActive ? 1 : 0.001 }}
+    >
+      <video
+        ref={videoRef}
+        src={url}
+        muted
+        loop
+        playsInline
+        preload="auto"
+        onLoadedMetadata={handleLoadedMetadata}
+        onTimeUpdate={handleTimeUpdate}
+        className="w-full h-full object-contain pointer-events-none"
+      />
+    </div>
+  );
+}
+
+export default function MasjidDisplayPage() {
   const [settings, setSettings] = useState<PengaturanMasjid>({
     id: 1,
     nama_masjid: "Masjid Asyifa",
     alamat: "Kota Lamongan, Kab. Lamongan, Jawa Timur",
     lokasi_nama: "Kota Lamongan, Jawa Timur",
-    lat: -7.1190,
+    lat: -7.119,
     lng: 112.4172,
     iqomah_subuh: 12,
     iqomah_dzuhur: 10,
@@ -78,748 +179,566 @@ export default function AdminMasjidPage() {
     durasi_slide_detik: 15,
   });
 
-  const [keywordKota, setKeywordKota] = useState("Lamongan");
-  const [hasilKota, setHasilKota] = useState<LokasiKHGT[]>([]);
-
-  const [pengumumanList, setPengumumanList] = useState<Pengumuman[]>([]);
-  const [runningList, setRunningList] = useState<RunningText[]>([]);
+  const [pengumuman, setPengumuman] = useState<Pengumuman[]>([]);
+  const [runningTexts, setRunningTexts] = useState<RunningText[]>([]);
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
-  const [kasList, setKasList] = useState<TransaksiKas[]>([]);
+  const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
+  const [jadwal, setJadwal] = useState<JadwalSholatHarian | null>(null);
 
-  const [judulPeng, setJudulPeng] = useState("");
-  const [isiPeng, setIsiPeng] = useState("");
-  const [teksRun, setTeksRun] = useState("");
+  const [now, setNow] = useState<Date | null>(null);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [iqomahMode, setIqomahMode] = useState<{
+    aktif: boolean;
+    sholat: string;
+    sisaDetik: number;
+  }>({ aktif: false, sholat: "", sisaDetik: 0 });
 
-  const [judulMedia, setJudulMedia] = useState("");
-  const [tipeMedia, setTipeMedia] = useState<"gambar" | "youtube">("gambar");
-  const [urlYoutube, setUrlYoutube] = useState("");
-  const [filePoster, setFilePoster] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-
-  const [tglKas, setTglKas] = useState(formatTanggalLokal(new Date()));
-  const [jenisKas, setJenisKas] = useState<"pemasukan" | "debet">("pemasukan");
-  const [kategoriKas, setKategoriKas] = useState<string>(KATEGORI_PEMASUKAN[0]);
-  const [nominalKas, setNominalKas] = useState("");
-  const [ketKas, setKetKas] = useState("");
-
-  const opsiKategori: readonly string[] =
-    jenisKas === "pemasukan" ? KATEGORI_PEMASUKAN : KATEGORI_PENGELUARAN;
-
-  const tampilkanNotif = (pesan: string) => {
-    setNotif(pesan);
-    setTimeout(() => setNotif(""), 3500);
-  };
-
-  const fetchSemua = useCallback(async () => {
+  const loadSemuaData = useCallback(async () => {
     const [resSet, resPeng, resRun, resMed, resKas] = await Promise.all([
       supabase.from("pengaturan_masjid").select("*").eq("id", 1).single(),
-      supabase.from("pengumuman").select("*").order("created_at", { ascending: false }),
-      supabase.from("running_text").select("*").order("urutan", { ascending: true }),
-      supabase.from("media_display").select("*").order("created_at", { ascending: false }),
-      supabase.from("transaksi_kas").select("*").order("tanggal", { ascending: false }),
+      supabase
+        .from("pengumuman")
+        .select("*")
+        .eq("aktif", true)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("running_text")
+        .select("*")
+        .eq("aktif", true)
+        .order("urutan", { ascending: true }),
+      supabase
+        .from("media_display")
+        .select("*")
+        .eq("aktif", true)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("transaksi_kas")
+        .select("*")
+        .order("tanggal", { ascending: false }),
     ]);
 
     if (resSet.data) setSettings(resSet.data);
-    if (resPeng.data) setPengumumanList(resPeng.data);
-    if (resRun.data) setRunningList(resRun.data);
+    if (resPeng.data) setPengumuman(resPeng.data);
+    if (resRun.data) setRunningTexts(resRun.data);
     if (resMed.data) setMediaList(resMed.data);
-    if (resKas.data) setKasList(resKas.data);
+    if (resKas.data) setTransaksi(resKas.data);
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user?.email) {
-        setUserEmail(data.session.user.email);
-        fetchSemua();
-      }
+    loadSemuaData();
+
+    const channel = supabase
+      .channel("display-masjid-asyifa-realtime")
+      .on("postgres_changes", { event: "*", schema: "public" }, () => {
+        loadSemuaData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadSemuaData]);
+
+  const tanggalHariIni = now ? formatTanggalLokal(now) : "";
+  useEffect(() => {
+    if (!tanggalHariIni) return;
+    fetchJadwalKHGT(settings.lat, settings.lng, tanggalHariIni).then((data) => {
+      if (data) setJadwal(data);
     });
-  }, [fetchSemua]);
+  }, [settings.lat, settings.lng, tanggalHariIni]);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError("");
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: emailInput,
-      password: passwordInput,
-    });
-    if (error) {
-      setAuthError("Email atau kata sandi salah.");
-    } else if (data.user?.email) {
-      setUserEmail(data.user.email);
-      fetchSemua();
-    }
-  };
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => {
+      const current = new Date();
+      setNow(current);
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    setUserEmail(null);
-  };
+      setIqomahMode((prev) => {
+        if (prev.aktif) {
+          if (prev.sisaDetik <= 1) {
+            return { aktif: false, sholat: "", sisaDetik: 0 };
+          }
+          return { ...prev, sisaDetik: prev.sisaDetik - 1 };
+        }
 
-  const handleCariKota = async () => {
-    if (!keywordKota.trim()) return;
-    const res = await cariLokasiKHGT(keywordKota);
-    setHasilKota(res);
-  };
+        if (jadwal && current.getSeconds() === 0) {
+          const jamMenit = current.toTimeString().slice(0, 5);
+          const mapSholat: { nama: string; waktu: string; jeda: number }[] = [
+            { nama: "Subuh", waktu: jadwal.subuh, jeda: settings.iqomah_subuh },
+            { nama: "Dzuhur", waktu: jadwal.dzuhur, jeda: settings.iqomah_dzuhur },
+            { nama: "Ashar", waktu: jadwal.ashar, jeda: settings.iqomah_ashar },
+            { nama: "Maghrib", waktu: jadwal.maghrib, jeda: settings.iqomah_maghrib },
+            { nama: "Isya", waktu: jadwal.isya, jeda: settings.iqomah_isya },
+          ];
 
-  const simpanPengaturan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await supabase.from("pengaturan_masjid").upsert(settings);
-    tampilkanNotif("Pengaturan Masjid Asyifa & jadwal KHGT berhasil disimpan!");
-  };
-
-  const tambahPengumuman = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!judulPeng || !isiPeng) return;
-    await supabase.from("pengumuman").insert({ judul: judulPeng, isi: isiPeng });
-    setJudulPeng("");
-    setIsiPeng("");
-    fetchSemua();
-    tampilkanNotif("Pengumuman ditambahkan ke layar TV.");
-  };
-
-  const tambahRunning = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!teksRun) return;
-    await supabase
-      .from("running_text")
-      .insert({ teks: teksRun, urutan: runningList.length + 1 });
-    setTeksRun("");
-    fetchSemua();
-    tampilkanNotif("Running text ditambahkan.");
-  };
-
-  const tambahMedia = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!judulMedia) return;
-    setUploading(true);
-
-    try {
-      let finalUrl = urlYoutube;
-      if (tipeMedia === "gambar" && filePoster) {
-        const compressed = await kompresGambar(filePoster);
-        const fileName = "poster_" + Date.now() + ".jpg";
-        const { error: upErr } = await supabase.storage
-          .from("media-masjid")
-          .upload(fileName, compressed, { contentType: "image/jpeg" });
-
-        if (upErr) throw upErr;
-        const { data: pub } = supabase.storage
-          .from("media-masjid")
-          .getPublicUrl(fileName);
-        finalUrl = pub.publicUrl;
-      }
-
-      if (!finalUrl) return;
-      await supabase.from("media_display").insert({
-        judul: judulMedia,
-        tipe: tipeMedia,
-        url_media: finalUrl,
+          const cocok = mapSholat.find((s) => s.waktu === jamMenit);
+          if (cocok && cocok.jeda > 0) {
+            return {
+              aktif: true,
+              sholat: cocok.nama,
+              sisaDetik: cocok.jeda * 60,
+            };
+          }
+        }
+        return prev;
       });
+    }, 1000);
 
-      setJudulMedia("");
-      setUrlYoutube("");
-      setFilePoster(null);
-      fetchSemua();
-      tampilkanNotif("Media poster/video berhasil ditayangkan.");
-    } catch {
-      tampilkanNotif("Gagal mengunggah media. Periksa ukuran file atau bucket Supabase.");
-    } finally {
-      setUploading(false);
-    }
-  };
+    return () => clearInterval(timer);
+  }, [jadwal, settings]);
 
-  const tambahKas = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!nominalKas) return;
-    const { error } = await supabase.from("transaksi_kas").insert({
-      tanggal: tglKas,
-      jenis: jenisKas,
-      kategori: kategoriKas,
-      nominal: Number(nominalKas),
-      keterangan: ketKas.trim(),
+  const daftarSlide: SlideItem[] = useMemo(() => {
+    const slides: SlideItem[] = [{ kind: "grafik" }];
+    mediaList.forEach((m) => slides.push({ kind: "media", data: m }));
+    return slides;
+  }, [mediaList]);
+
+  const youtubeVideos = useMemo(
+    () => mediaList.filter((m) => m.tipe === "youtube"),
+    [mediaList]
+  );
+
+  const mp4Videos = useMemo(
+    () => mediaList.filter((m) => m.tipe === "video_mp4"),
+    [mediaList]
+  );
+
+  useEffect(() => {
+    if (daftarSlide.length <= 1) return;
+    const currentSlide = daftarSlide[slideIndex % daftarSlide.length];
+    const isVideo =
+      currentSlide?.kind === "media" &&
+      (currentSlide.data.tipe === "youtube" ||
+        currentSlide.data.tipe === "video_mp4");
+
+    const durasiMs =
+      (isVideo
+        ? Math.max(settings.durasi_slide_detik, 30)
+        : settings.durasi_slide_detik) * 1000;
+    const interval = setTimeout(() => {
+      setSlideIndex((prev) => (prev + 1) % daftarSlide.length);
+    }, durasiMs);
+
+    return () => clearTimeout(interval);
+  }, [slideIndex, daftarSlide, settings.durasi_slide_detik]);
+
+  const ringkasanKas = useMemo(() => {
+    let totalMasuk = 0;
+    let totalDebet = 0;
+    transaksi.forEach((t) => {
+      if (t.jenis === "pemasukan") totalMasuk += Number(t.nominal);
+      else totalDebet += Number(t.nominal);
     });
-    if (error) {
-      tampilkanNotif("Gagal menyimpan transaksi: " + error.message);
-      return;
+    return {
+      totalMasuk,
+      totalDebet,
+      saldoAkhir: totalMasuk - totalDebet,
+    };
+  }, [transaksi]);
+
+  const pengeluaranTerakhir = useMemo(() => {
+    const ext = transaksi as TransaksiKasExtended[];
+    return ext
+      .filter((t) => t.jenis !== "pemasukan")
+      .slice()
+      .sort((a, b) => {
+        const cmpTgl = String(b.tanggal || "").localeCompare(
+          String(a.tanggal || "")
+        );
+        if (cmpTgl !== 0) return cmpTgl;
+        const cmpCreated = String(b.created_at || "").localeCompare(
+          String(a.created_at || "")
+        );
+        if (cmpCreated !== 0) return cmpCreated;
+        return String(b.id).localeCompare(String(a.id));
+      })
+      .slice(0, 5);
+  }, [transaksi]);
+
+  const pengumumanTerbaru = useMemo(() => pengumuman.slice(0, 2), [pengumuman]);
+
+  const sholatBerikutnya = useMemo(() => {
+    if (!jadwal || !now || jadwal.subuh === "--:--") {
+      return { nama: "Memuat", waktu: "--:--" };
     }
-    setNominalKas("");
-    setKetKas("");
-    fetchSemua();
-    tampilkanNotif("Transaksi kas disimpan & grafik TV diperbarui.");
+    const jam = String(now.getHours()).padStart(2, "0");
+    const menit = String(now.getMinutes()).padStart(2, "0");
+    const jamMenit = jam + ":" + menit;
+
+    const list = [
+      { nama: "Subuh", waktu: jadwal.subuh },
+      { nama: "Syuruq", waktu: jadwal.syuruq },
+      { nama: "Dzuhur", waktu: jadwal.dzuhur },
+      { nama: "Ashar", waktu: jadwal.ashar },
+      { nama: "Maghrib", waktu: jadwal.maghrib },
+      { nama: "Isya", waktu: jadwal.isya },
+    ].filter((item) => /^\d{2}:\d{2}$/.test(item.waktu));
+
+    if (list.length === 0) return { nama: "Memuat", waktu: "--:--" };
+    return list.find((item) => item.waktu > jamMenit) || list[0];
+  }, [jadwal, now]);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
   };
 
-  if (!userEmail) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-        <form
-          onSubmit={handleLogin}
-          className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl"
+  const activeSlide: SlideItem = daftarSlide[slideIndex % daftarSlide.length] || {
+    kind: "grafik",
+  };
+  const isActiveYouTube =
+    activeSlide.kind === "media" && activeSlide.data.tipe === "youtube";
+  const isActiveMp4 =
+    activeSlide.kind === "media" && activeSlide.data.tipe === "video_mp4";
+  const isActiveVideo = isActiveYouTube || isActiveMp4;
+
+  const teksBerjalanGabungan =
+    runningTexts.length > 0
+      ? runningTexts.map((r) => r.teks).join("   ✦   ")
+      : "Selamat datang di " +
+        settings.nama_masjid +
+        " — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.";
+
+  const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
+  const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
+
+  return iqomahMode.aktif ? (
+    <div className="relative min-h-screen w-screen flex flex-col items-center justify-center p-8 text-center overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/masjid4.jpeg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-[#FFF9D2]/40 backdrop-blur-sm"
+      />
+
+      <div className="relative z-10 flex flex-col items-center bg-[#FFEBCC]/80 backdrop-blur-md border-2 border-[#8CC0EB] rounded-3xl px-8 lg:px-14 py-8 shadow-2xl max-w-3xl">
+        <p
+          className="text-xl lg:text-2xl 2xl:text-3xl uppercase tracking-widest text-[#1B5E94] font-bold mb-4"
+          style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
         >
-          <h1 className="text-2xl font-bold text-white">Admin Masjid Asyifa</h1>
-          <p className="text-sm text-slate-400">
-            Masuk dengan akun Takmir / Administrator untuk mengatur layar TV Masjid Asyifa Lamongan.
-          </p>
-          {authError && (
-            <div className="bg-rose-950 border border-rose-700 text-rose-200 text-sm p-3 rounded-xl">
-              {authError}
+          Menuju Iqomah Sholat {iqomahMode.sholat} — {settings.nama_masjid}
+        </p>
+        <div className="text-7xl md:text-9xl font-mono font-extrabold text-[#FFF9D2] tracking-wider my-4 bg-[#0B2545]/90 px-10 py-6 rounded-2xl border border-[#FFF9D2]/50 shadow-xl">
+          {menitIqomah}:{detikIqomah}
+        </div>
+        <p className="text-lg lg:text-xl 2xl:text-2xl text-[#0B2545] font-medium max-w-2xl mt-2">
+          Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.
+        </p>
+      </div>
+    </div>
+  ) : (
+    <div className="relative min-h-screen lg:h-screen w-full flex flex-col justify-between text-[#0B2545] lg:overflow-hidden">
+      {/* Lapisan 1: Foto Background Masjid Asyifa */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/masjid4.jpeg')" }}
+      />
+      {/* Lapisan 2: Overlay Tipis #FFF9D2 */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-[#FFF9D2]/20"
+      />
+
+      {/* HEADER */}
+      <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-3 2xl:pb-4 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
+        <div className="flex items-center shrink-0">
+          <img
+            src="/logo-masjid.png"
+            alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+            className="h-12 sm:h-14 lg:h-16 2xl:h-20 w-auto object-contain mix-blend-multiply"
+          />
+        </div>
+
+        <button
+          onClick={toggleFullscreen}
+          title="Layar Penuh TV"
+          className="hidden lg:flex p-2 rounded-lg text-[#0B2545]/40 hover:text-[#0B2545] hover:bg-[#FFEBCC]/60 transition"
+        >
+          <Maximize className="w-5 h-5 2xl:w-6 2xl:h-6" />
+        </button>
+      </header>
+
+      {/* KONTEN UTAMA */}
+      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 2xl:gap-5 px-4 2xl:px-6 pt-1 pb-3 2xl:pb-4 min-h-0">
+        {/* AREA MEDIA & LAPORAN KEUANGAN (7 KOLOM) */}
+        <section className="lg:col-span-7 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate group rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
+          {/* Keep-Alive YouTube */}
+          {youtubeVideos.map((yt) => {
+            const ytIdStr = String(yt.id);
+            const isYtActive =
+              isActiveYouTube &&
+              activeSlide.kind === "media" &&
+              activeSlide.data.id === yt.id;
+            return (
+              <YouTubeSlidePlayer
+                key={yt.id}
+                mediaId={ytIdStr}
+                url={yt.url_media}
+                judul={yt.judul}
+                isActive={isYtActive}
+              />
+            );
+          })}
+
+          {/* Keep-Alive Video MP4 */}
+          {mp4Videos.map((mp4) => {
+            const isMp4Active =
+              isActiveMp4 &&
+              activeSlide.kind === "media" &&
+              activeSlide.data.id === mp4.id;
+            return (
+              <Mp4SlidePlayer
+                key={mp4.id}
+                mediaId={String(mp4.id)}
+                url={mp4.url_media}
+                isActive={isMp4Active}
+              />
+            );
+          })}
+
+          {/* Slide non-Video (Pie Chart Keuangan & Gambar) */}
+          {!isActiveVideo && (
+            <div className="relative z-10 w-full h-full">
+              {activeSlide.kind === "grafik" ? (
+                <KasChart transaksi={transaksi} />
+              ) : (
+                <div className="relative w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
+                  <img
+                    src={activeSlide.data.url_media}
+                    alt={activeSlide.data.judul}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                  <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3.5 py-1.5 rounded-lg text-sm 2xl:text-lg font-medium text-[#FFF9D2]">
+                    {activeSlide.data.judul}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white"
-            />
-          </div>
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white"
-            />
-          </div>
-          <button
-            type="submit"
-            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition"
-          >
-            Masuk Dashboard Admin
-          </button>
-        </form>
-      </div>
-    );
-  }
 
-  return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
-        <div>
-          <h1 className="text-2xl font-bold text-white">
-            Panel Administrator — Masjid Asyifa
-          </h1>
-          <p className="text-xs text-slate-400">Login sebagai: {userEmail}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <a
-            href="/"
-            target="_blank"
-            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 px-4 py-2 rounded-xl text-sm font-semibold"
-          >
-            <Tv className="w-4 h-4" /> Buka Layar Display
-          </a>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-rose-800 px-4 py-2 rounded-xl text-sm"
-          >
-            <LogOut className="w-4 h-4" /> Keluar
-          </button>
-        </div>
-      </div>
-
-      {notif && (
-        <div className="mt-4 flex items-center gap-2 bg-emerald-950 border border-emerald-600 text-emerald-200 px-4 py-3 rounded-xl text-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" /> {notif}
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-2 my-6">
-        {[
-          { id: "pengaturan", label: "Identitas & Lokasi KHGT" },
-          { id: "kas", label: "Keuangan & Grafik Kas" },
-          { id: "media", label: "Poster & Video" },
-          { id: "pengumuman", label: "Pengumuman Teks" },
-          { id: "running", label: "Running Text" },
-        ].map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setTab(item.id as typeof tab)}
-            className={
-              "px-4 py-2 rounded-xl text-sm font-semibold transition " +
-              (tab === item.id
-                ? "bg-emerald-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-white")
-            }
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "pengaturan" && (
-        <form
-          onSubmit={simpanPengaturan}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Nama Masjid</label>
-              <input
-                type="text"
-                value={settings.nama_masjid}
-                onChange={(e) =>
-                  setSettings({ ...settings, nama_masjid: e.target.value })
-                }
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Alamat Lengkap Masjid</label>
-              <input
-                type="text"
-                value={settings.alamat}
-                onChange={(e) =>
-                  setSettings({ ...settings, alamat: e.target.value })
-                }
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2"
-              />
-            </div>
-          </div>
-
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-            <label className="text-xs font-bold uppercase text-emerald-400 block">
-              Cari Titik Koordinat Kecamatan / Kelurahan (API KHGT Muhammadiyah)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Ketik kecamatan/kelurahan di Lamongan (misal: Lamongan, Babat, Paciran)..."
-                value={keywordKota}
-                onChange={(e) => setKeywordKota(e.target.value)}
-                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-              <button
-                type="button"
-                onClick={handleCariKota}
-                className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5"
-              >
-                <Search className="w-4 h-4" /> Cari
-              </button>
-            </div>
-            {hasilKota.length > 0 && (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {hasilKota.map((lok, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setSettings({
-                        ...settings,
-                        lokasi_nama: lok.display_name,
-                        lat: lok.lat,
-                        lng: lok.lng,
-                      });
-                      setHasilKota([]);
-                    }}
-                    className="w-full text-left text-xs bg-slate-800 hover:bg-emerald-900/50 p-2.5 rounded-lg border border-slate-700"
-                  >
-                    <strong>{lok.display_name}</strong> ({lok.lat}, {lok.lng})
-                  </button>
-                ))}
-              </div>
-            )}
-            <p className="text-xs text-slate-400">
-              Lokasi Aktif: <strong className="text-white">{settings.lokasi_nama}</strong> | Lat: {settings.lat}, Lng: {settings.lng}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-            {[
-              { key: "iqomah_subuh", label: "Iqomah Subuh (Mnt)" },
-              { key: "iqomah_dzuhur", label: "Iqomah Dzuhur (Mnt)" },
-              { key: "iqomah_ashar", label: "Iqomah Ashar (Mnt)" },
-              { key: "iqomah_maghrib", label: "Iqomah Maghrib (Mnt)" },
-              { key: "iqomah_isya", label: "Iqomah Isya (Mnt)" },
-              { key: "durasi_slide_detik", label: "Durasi Slide (Detik)" },
-            ].map((field) => (
-              <div key={field.key}>
-                <label className="text-[0.7rem] text-slate-400 block mb-1">
-                  {field.label}
-                </label>
-                <input
-                  type="number"
-                  value={Number(settings[field.key as keyof PengaturanMasjid])}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      [field.key]: Number(e.target.value),
-                    })
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-                />
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-2.5 rounded-xl"
-          >
-            Simpan Pengaturan
-          </button>
-        </form>
-      )}
-
-      {tab === "kas" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahKas}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Tanggal</label>
-                <input
-                  type="date"
-                  required
-                  value={tglKas}
-                  onChange={(e) => setTglKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Jenis</label>
-                <select
-                  value={jenisKas}
-                  onChange={(e) => {
-                    const jenisBaru = e.target.value as "pemasukan" | "debet";
-                    setJenisKas(jenisBaru);
-                    setKategoriKas(
-                      jenisBaru === "pemasukan"
-                        ? KATEGORI_PEMASUKAN[0]
-                        : KATEGORI_PENGELUARAN[0]
-                    );
-                  }}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                >
-                  <option value="pemasukan">Pemasukan (+)</option>
-                  <option value="debet">Pengeluaran / Debet (-)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Kategori</label>
-                <select
-                  value={kategoriKas}
-                  onChange={(e) => setKategoriKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                >
-                  {opsiKategori.map((kat) => (
-                    <option key={kat} value={kat}>
-                      {kat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  placeholder="500000"
-                  value={nominalKas}
-                  onChange={(e) => setNominalKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-9">
-                <label className="text-xs text-slate-400 block mb-1">
-                  Uraian / Keterangan
-                </label>
-                <input
-                  type="text"
-                  placeholder={
-                    jenisKas === "pemasukan"
-                      ? "Contoh: Infak Kotak Jumat Pekan ke-3"
-                      : "Contoh: Kajian Rutin & Konsumsi / Tagihan Listrik & Air"
-                  }
-                  value={ketKas}
-                  onChange={(e) => setKetKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div className="md:col-span-3">
+          {/* Indikator slide hanya tampil saat diarahkan mouse */}
+          {daftarSlide.length > 1 && (
+            <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+              {daftarSlide.map((_, idx) => (
                 <button
-                  type="submit"
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-sm flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-4 h-4" /> Simpan
-                </button>
-              </div>
+                  key={idx}
+                  onClick={() => setSlideIndex(idx)}
+                  className={
+                    "h-2 rounded-full transition-all " +
+                    (idx === slideIndex % daftarSlide.length
+                      ? "w-6 bg-[#8CC0EB]"
+                      : "w-2 bg-white/50")
+                  }
+                />
+              ))}
             </div>
-          </form>
+          )}
+        </section>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-x-auto">
-            <table className="w-full text-left text-sm min-w-[640px]">
-              <thead className="bg-slate-800 text-slate-300 text-xs uppercase">
-                <tr>
-                  <th className="p-3">Tanggal</th>
-                  <th className="p-3">Jenis</th>
-                  <th className="p-3">Kategori</th>
-                  <th className="p-3">Uraian</th>
-                  <th className="p-3">Nominal</th>
-                  <th className="p-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {kasList.map((k) => {
-                  const row = k as TransaksiKasRow;
-                  const uraianText =
-                    (row.uraian && row.uraian.trim()) ||
-                    (row.keterangan && row.keterangan.trim()) ||
-                    "-";
-                  return (
-                    <tr key={k.id}>
-                      <td className="p-3 whitespace-nowrap">{k.tanggal}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span
-                          className={
-                            "px-2 py-0.5 rounded text-xs font-bold " +
-                            (k.jenis === "pemasukan"
-                              ? "bg-emerald-950 text-emerald-400"
-                              : "bg-rose-950 text-rose-400")
-                          }
-                        >
-                          {k.jenis === "pemasukan" ? "PEMASUKAN" : "PENGELUARAN"}
-                        </span>
-                      </td>
-                      <td className="p-3 whitespace-nowrap">{k.kategori}</td>
-                      <td className="p-3 text-slate-300 max-w-xs truncate" title={uraianText}>
-                        {uraianText}
-                      </td>
-                      <td className="p-3 font-mono font-bold whitespace-nowrap">
-                        {formatRupiah(Number(k.nominal) || 0)}
-                      </td>
-                      <td className="p-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={async () => {
-                            await supabase.from("transaksi_kas").delete().eq("id", k.id);
-                            fetchSemua();
-                          }}
-                          className="text-rose-400 hover:text-rose-300"
-                        >
-                          <Trash2 className="w-4 h-4 inline" />
-                        </button>
+        {/* PANEL KANAN (5 KOLOM): SALDO KAS MASJID, RINCIAN PENGELUARAN TERAKHIR & 2 PENGUMUMAN TERBARU */}
+        <aside className="lg:col-span-5 flex flex-col gap-3 2xl:gap-4 min-h-0 overflow-hidden">
+          {/* KARTU SALDO KAS MASJID */}
+          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-5 text-white shadow-xl">
+            <div
+              className="text-sm xl:text-base 2xl:text-xl font-bold text-white/95"
+              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            >
+              Saldo Kas Masjid
+            </div>
+            <div
+              className="text-3xl xl:text-4xl 2xl:text-5xl font-extrabold text-white mt-1 leading-none tabular-nums drop-shadow-sm"
+              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            >
+              {formatRupiah(ringkasanKas.saldoAkhir)}
+            </div>
+          </div>
+
+          {/* KARTU RINCIAN PENGELUARAN TERAKHIR (5 ITEM) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 2xl:p-5 shadow-xl">
+            <h2
+              className="text-base xl:text-lg 2xl:text-2xl font-bold text-[#0B2545] mb-2 2xl:mb-3"
+              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            >
+              Rincian Pengeluaran Terakhir
+            </h2>
+            <div className="overflow-hidden">
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#0B2545]/15 text-xs xl:text-sm 2xl:text-base font-bold text-[#1B5E94]">
+                    <th className="pb-1.5 pr-2 w-[41%]">Uraian</th>
+                    <th className="pb-1.5 px-1.5 w-[32%]">Kategori</th>
+                    <th className="pb-1.5 pl-1.5 w-[27%] text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#0B2545]/10">
+                  {pengeluaranTerakhir.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="py-3 text-center text-xs xl:text-sm 2xl:text-base text-[#334E68]"
+                      >
+                        Belum ada rincian pengeluaran.
                       </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                  ) : (
+                    pengeluaranTerakhir.map((item) => {
+                      const uraianText =
+                        (item.uraian && item.uraian.trim()) ||
+                        (item.keterangan && item.keterangan.trim()) ||
+                        (item.kategori && item.kategori.trim()) ||
+                        "Pengeluaran";
+                      const kategoriText =
+                        (item.kategori && item.kategori.trim()) || "Umum";
+                      return (
+                        <tr
+                          key={item.id}
+                          className="text-xs xl:text-sm 2xl:text-lg text-[#0B2545]"
+                        >
+                          <td
+                            className="py-1.5 2xl:py-2 pr-2 font-medium truncate"
+                            title={uraianText}
+                          >
+                            {uraianText}
+                          </td>
+                          <td className="py-1.5 2xl:py-2 px-1.5">
+                            <span
+                              className={
+                                "inline-block max-w-full truncate px-2 py-0.5 2xl:px-3 2xl:py-1 rounded-full text-[11px] xl:text-xs 2xl:text-sm font-semibold " +
+                                getKategoriBadgeClass(kategoriText)
+                              }
+                            >
+                              {kategoriText}
+                            </span>
+                          </td>
+                          <td className="py-1.5 2xl:py-2 pl-1.5 text-right font-bold whitespace-nowrap tabular-nums">
+                            {formatRupiah(Number(item.nominal) || 0)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      )}
 
-      {tab === "media" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahMedia}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Judul Poster / Video</label>
-                <input
-                  type="text"
-                  required
-                  value={judulMedia}
-                  onChange={(e) => setJudulMedia(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Tipe Konten</label>
-                <select
-                  value={tipeMedia}
-                  onChange={(e) =>
-                    setTipeMedia(e.target.value as "gambar" | "youtube")
+          {/* KARTU INFORMASI & PENGUMUMAN (Hanya 2 Terbaru, Tanpa Scroll) */}
+          <div className="flex-1 min-h-0 bg-[#FFEBCC]/70 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 2xl:p-5 flex flex-col overflow-hidden shadow-xl">
+            <h2
+              className="shrink-0 text-sm xl:text-base 2xl:text-xl uppercase tracking-wider font-bold text-[#0B2545] flex items-center gap-2 mb-2 2xl:mb-3"
+              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            >
+              <Megaphone className="w-4 h-4 2xl:w-5 2xl:h-5 text-[#B45309] shrink-0" />{" "}
+              Informasi &amp; Pengumuman
+            </h2>
+            <div className="flex-1 min-h-0 flex flex-col gap-2 2xl:gap-3 overflow-hidden">
+              {pengumumanTerbaru.length === 0 ? (
+                <p className="text-xs xl:text-sm 2xl:text-lg text-[#334E68] font-medium">
+                  Belum ada pengumuman aktif.
+                </p>
+              ) : (
+                pengumumanTerbaru.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white/65 border-l-4 border-[#1B5E94] rounded-r-xl px-3 py-2 xl:px-3.5 xl:py-2.5 2xl:px-4 2xl:py-3 shadow-sm overflow-hidden"
+                  >
+                    <h3
+                      className="font-bold text-[#0B2545] text-sm xl:text-base 2xl:text-xl leading-snug line-clamp-1"
+                      style={{
+                        fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                      }}
+                    >
+                      {item.judul}
+                    </h3>
+                    <p className="text-xs xl:text-sm 2xl:text-lg text-[#1E3A5F] mt-0.5 leading-snug whitespace-pre-line line-clamp-2 2xl:line-clamp-3">
+                      {item.isi}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      {/* BAR JADWAL SHOLAT */}
+      <section className="relative z-10 px-4 2xl:px-6 pb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 2xl:gap-3.5">
+          {[
+            { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
+            { nama: "Syuruq", waktu: jadwal?.syuruq || "--:--" },
+            { nama: "Dzuhur", waktu: jadwal?.dzuhur || "--:--" },
+            { nama: "Ashar", waktu: jadwal?.ashar || "--:--" },
+            { nama: "Maghrib", waktu: jadwal?.maghrib || "--:--" },
+            { nama: "Isya", waktu: jadwal?.isya || "--:--" },
+          ].map((item) => {
+            const isNext = sholatBerikutnya.nama === item.nama;
+            return (
+              <div
+                key={item.nama}
+                className={
+                  "rounded-xl px-4 py-2 2xl:py-2.5 text-center border backdrop-blur-md transition shadow-lg " +
+                  (isNext
+                    ? "bg-[#1B5E94]/90 border-[#FFF9D2] text-white"
+                    : "bg-[#FFEBCC]/70 border-[#8CC0EB]/80 text-[#0B2545]")
+                }
+              >
+                <div
+                  className={
+                    "text-xs xl:text-sm 2xl:text-base uppercase tracking-wider font-bold " +
+                    (isNext ? "text-[#FFF9D2]" : "text-[#334E68]")
                   }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
                 >
-                  <option value="gambar">Upload Flyer / Poster Gambar</option>
-                  <option value="youtube">Link Video YouTube</option>
-                </select>
-              </div>
-            </div>
-
-            {tipeMedia === "gambar" ? (
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Pilih File Gambar (JPG/PNG - Otomatis Dikompres)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  required
-                  onChange={(e) => setFilePoster(e.target.files?.[0] || null)}
-                  className="text-sm text-slate-300"
-                />
-              </div>
-            ) : (
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  URL Video YouTube
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  value={urlYoutube}
-                  onChange={(e) => setUrlYoutube(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={uploading}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4" />
-              {uploading ? "Mengunggah..." : "Tayangkan ke Display"}
-            </button>
-          </form>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {mediaList.map((m) => (
-              <div
-                key={m.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <span className="text-[0.65rem] uppercase bg-slate-800 px-2 py-0.5 rounded text-emerald-400 font-bold">
-                    {m.tipe}
-                  </span>
-                  <h3 className="font-bold text-white mt-2">{m.judul}</h3>
-                  <p className="text-xs text-slate-400 truncate mt-1">{m.url_media}</p>
+                  {item.nama}
                 </div>
-                <button
-                  onClick={async () => {
-                    await supabase.from("media_display").delete().eq("id", m.id);
-                    fetchSemua();
-                  }}
-                  className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 self-end"
-                >
-                  <Trash2 className="w-4 h-4" /> Hapus
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "pengumuman" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahPengumuman}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Judul Pengumuman</label>
-              <input
-                type="text"
-                required
-                placeholder="Misal: Petugas Khutbah Jumat Pekan Ini"
-                value={judulPeng}
-                onChange={(e) => setJudulPeng(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Isi Pengumuman</label>
-              <textarea
-                rows={3}
-                required
-                placeholder="Khatib: Ust. Ahmad Fauzi | Imam: Ust. Ridwan..."
-                value={isiPeng}
-                onChange={(e) => setIsiPeng(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm"
-            >
-              Tambah Pengumuman
-            </button>
-          </form>
-
-          <div className="space-y-3">
-            {pengumumanList.map((p) => (
-              <div
-                key={p.id}
-                className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-start gap-4"
-              >
-                <div>
-                  <h3 className="font-bold text-white">{p.judul}</h3>
-                  <p className="text-sm text-slate-300 mt-1 whitespace-pre-line">{p.isi}</p>
+                <div className="text-2xl lg:text-3xl 2xl:text-4xl font-mono font-extrabold mt-0.5 leading-tight">
+                  {item.waktu}
                 </div>
-                <button
-                  onClick={async () => {
-                    await supabase.from("pengumuman").delete().eq("id", p.id);
-                    fetchSemua();
-                  }}
-                  className="text-rose-400 hover:text-rose-300"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
-      )}
+      </section>
 
-      {tab === "running" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahRunning}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex gap-3"
+      {/* FOOTER */}
+      <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-2">
+        <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3.5 pb-2.5 leading-tight">
+          <div className="text-xs sm:text-sm lg:text-base 2xl:text-xl font-bold text-[#0B2545] whitespace-nowrap">
+            {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
+          </div>
+          <div
+            className="text-xs sm:text-sm lg:text-base 2xl:text-xl font-semibold text-[#103766] whitespace-nowrap mt-0.5"
+            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
           >
-            <input
-              type="text"
-              required
-              placeholder="Ketik teks berjalan baru untuk Masjid Asyifa..."
-              value={teksRun}
-              onChange={(e) => setTeksRun(e.target.value)}
-              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2 rounded-xl text-sm"
-            >
-              Tambah
-            </button>
-          </form>
-
-          <div className="space-y-2">
-            {runningList.map((r) => (
-              <div
-                key={r.id}
-                className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center"
-              >
-                <span className="text-sm text-slate-200">{r.teks}</span>
-                <button
-                  onClick={async () => {
-                    await supabase.from("running_text").delete().eq("id", r.id);
-                    fetchSemua();
-                  }}
-                  className="text-rose-400 hover:text-rose-300"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
+            {bersihkanHijriah(jadwal?.hijriah)}
           </div>
         </div>
-      )}
+
+        <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3.5 pb-2.5">
+          <div className="animate-marquee text-base sm:text-lg lg:text-xl 2xl:text-3xl font-bold text-[#0B2545] whitespace-nowrap">
+            {teksBerjalanGabungan}
+          </div>
+        </div>
+
+        <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3.5 pb-2.5">
+          <div className="text-xl sm:text-3xl lg:text-4xl 2xl:text-5xl font-mono font-extrabold text-[#0B2545] leading-none tracking-wide">
+            {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
+          </div>
+          <div className="text-[0.65rem] lg:text-xs 2xl:text-base uppercase tracking-wider text-[#103766] mt-1 font-bold whitespace-nowrap">
+            Berikutnya:{" "}
+            <span className="text-[#0B2545] font-extrabold">
+              {sholatBerikutnya.nama} ({sholatBerikutnya.waktu})
+            </span>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
