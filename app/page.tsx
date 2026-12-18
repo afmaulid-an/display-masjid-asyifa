@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
 import {
   supabase,
   PengaturanMasjid,
@@ -13,19 +19,38 @@ import {
 import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import KasChart from "@/components/KasChart";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
-import { Wallet, Megaphone, Maximize } from "lucide-react";
+import { Megaphone, Maximize } from "lucide-react";
 
 type SlideItem =
   | { kind: "grafik" }
   | { kind: "media"; data: MediaDisplay };
 
-const PREWARM_LEAD_MS = 4500;
+type TransaksiKasExtended = TransaksiKas & {
+  kategori?: string | null;
+  uraian?: string | null;
+  keterangan?: string | null;
+  created_at?: string | null;
+};
+
+function getKategoriBadgeClass(kategori: string): string {
+  const k = kategori.trim().toLowerCase();
+  if (k === "kegiatan masjid") {
+    return "bg-[#1D567D]/15 text-[#1D567D]";
+  }
+  if (k === "operasional") {
+    return "bg-[#3A886D]/15 text-[#27634E]";
+  }
+  if (k === "sosial & dakwah") {
+    return "bg-[#4082BA]/15 text-[#1B5E94]";
+  }
+  return "bg-slate-200/80 text-slate-700";
+}
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
   const bulan = String(date.getMonth() + 1).padStart(2, "0");
   const hari = String(date.getDate()).padStart(2, "0");
-  return `${tahun}-${bulan}-${hari}`;
+  return tahun + "-" + bulan + "-" + hari;
 }
 
 function formatMasehiLengkap(date: Date): string {
@@ -44,6 +69,98 @@ function bersihkanHijriah(teks?: string): string {
     .replace(/\s{2,}/g, " ")
     .trim();
   return bersih || "Kalender Hijriah";
+}
+
+function Mp4SlidePlayer({
+  mediaId,
+  url,
+  isActive,
+}: {
+  mediaId: string;
+  url: string;
+  isActive: boolean;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastSavedSecRef = useRef(-1);
+  const storageKey = "mp4_pos_" + mediaId;
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (isActive) {
+      video.muted = true;
+      video.play().catch(() => {});
+    } else {
+      if (Number.isFinite(video.currentTime) && video.currentTime > 0) {
+        try {
+          localStorage.setItem(storageKey, String(video.currentTime));
+        } catch {
+          // abaikan jika storage tidak tersedia
+        }
+      }
+      video.pause();
+    }
+  }, [isActive, storageKey]);
+
+  const handleLoadedMetadata = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    try {
+      const saved = Number(localStorage.getItem(storageKey) || "0");
+      if (
+        Number.isFinite(saved) &&
+        saved > 1 &&
+        Number.isFinite(video.duration) &&
+        saved < video.duration - 1
+      ) {
+        video.currentTime = saved;
+      }
+    } catch {
+      // abaikan jika storage tidak tersedia
+    }
+    if (isActive) {
+      video.muted = true;
+      video.play().catch(() => {});
+    }
+  };
+
+  const handleTimeUpdate = () => {
+    const video = videoRef.current;
+    if (!video || !isActive) return;
+    const sec = Math.floor(video.currentTime);
+    if (Number.isFinite(sec) && sec > 0 && sec !== lastSavedSecRef.current) {
+      lastSavedSecRef.current = sec;
+      try {
+        localStorage.setItem(storageKey, String(video.currentTime));
+      } catch {
+        // abaikan jika storage tidak tersedia
+      }
+    }
+  };
+
+  const wrapperClass =
+    "absolute inset-0 w-full h-full bg-[#0B2545] pointer-events-none flex items-center justify-center " +
+    (isActive ? "z-20" : "z-0");
+
+  return (
+    <div
+      aria-hidden={!isActive}
+      className={wrapperClass}
+      style={{ opacity: isActive ? 1 : 0.001 }}
+    >
+      <video
+        ref={videoRef}
+        src={url}
+        muted
+        loop
+        playsInline
+        preload="auto"
+        onLoadedMetadata={handleLoadedMetadata}
+        onTimeUpdate={handleTimeUpdate}
+        className="w-full h-full object-contain pointer-events-none"
+      />
+    </div>
+  );
 }
 
 export default function MasjidDisplayPage() {
@@ -70,7 +187,6 @@ export default function MasjidDisplayPage() {
 
   const [now, setNow] = useState<Date | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
-  const [preWarmYouTubeId, setPreWarmYouTubeId] = useState<string | null>(null);
   const [iqomahMode, setIqomahMode] = useState<{
     aktif: boolean;
     sholat: string;
@@ -182,16 +298,14 @@ export default function MasjidDisplayPage() {
     [mediaList]
   );
 
-  // Jadwalkan perpindahan slide & pre-warm YouTube 4,5 detik sebelum tampil
+  const mp4Videos = useMemo(
+    () => mediaList.filter((m) => m.tipe === "video_mp4"),
+    [mediaList]
+  );
+
   useEffect(() => {
-    setPreWarmYouTubeId(null);
     if (daftarSlide.length <= 1) return;
-
-    const currentIdx = slideIndex % daftarSlide.length;
-    const currentSlide = daftarSlide[currentIdx];
-    const nextIdx = (currentIdx + 1) % daftarSlide.length;
-    const nextSlide = daftarSlide[nextIdx];
-
+    const currentSlide = daftarSlide[slideIndex % daftarSlide.length];
     const isVideo =
       currentSlide?.kind === "media" &&
       (currentSlide.data.tipe === "youtube" ||
@@ -201,28 +315,11 @@ export default function MasjidDisplayPage() {
       (isVideo
         ? Math.max(settings.durasi_slide_detik, 30)
         : settings.durasi_slide_detik) * 1000;
-
-    const nextYtId =
-      nextSlide?.kind === "media" && nextSlide.data.tipe === "youtube"
-        ? String(nextSlide.data.id)
-        : null;
-
-    let preWarmTimer: ReturnType<typeof setTimeout> | null = null;
-    if (nextYtId) {
-      const preWarmDelay = Math.max(0, durasiMs - PREWARM_LEAD_MS);
-      preWarmTimer = setTimeout(() => {
-        setPreWarmYouTubeId(nextYtId);
-      }, preWarmDelay);
-    }
-
     const interval = setTimeout(() => {
       setSlideIndex((prev) => (prev + 1) % daftarSlide.length);
     }, durasiMs);
 
-    return () => {
-      if (preWarmTimer) clearTimeout(preWarmTimer);
-      clearTimeout(interval);
-    };
+    return () => clearTimeout(interval);
   }, [slideIndex, daftarSlide, settings.durasi_slide_detik]);
 
   const ringkasanKas = useMemo(() => {
@@ -239,13 +336,32 @@ export default function MasjidDisplayPage() {
     };
   }, [transaksi]);
 
+  const pengeluaranTerakhir = useMemo(() => {
+    const ext = transaksi as TransaksiKasExtended[];
+    return ext
+      .filter((t) => t.jenis !== "pemasukan")
+      .slice()
+      .sort((a, b) => {
+        const cmpTgl = String(b.tanggal || "").localeCompare(
+          String(a.tanggal || "")
+        );
+        if (cmpTgl !== 0) return cmpTgl;
+        const cmpCreated = String(b.created_at || "").localeCompare(
+          String(a.created_at || "")
+        );
+        if (cmpCreated !== 0) return cmpCreated;
+        return String(b.id).localeCompare(String(a.id));
+      })
+      .slice(0, 5);
+  }, [transaksi]);
+
   const sholatBerikutnya = useMemo(() => {
     if (!jadwal || !now || jadwal.subuh === "--:--") {
       return { nama: "Memuat", waktu: "--:--" };
     }
     const jam = String(now.getHours()).padStart(2, "0");
     const menit = String(now.getMinutes()).padStart(2, "0");
-    const jamMenit = `${jam}:${menit}`;
+    const jamMenit = jam + ":" + menit;
 
     const list = [
       { nama: "Subuh", waktu: jadwal.subuh },
@@ -273,11 +389,16 @@ export default function MasjidDisplayPage() {
   };
   const isActiveYouTube =
     activeSlide.kind === "media" && activeSlide.data.tipe === "youtube";
+  const isActiveMp4 =
+    activeSlide.kind === "media" && activeSlide.data.tipe === "video_mp4";
+  const isActiveVideo = isActiveYouTube || isActiveMp4;
 
   const teksBerjalanGabungan =
     runningTexts.length > 0
       ? runningTexts.map((r) => r.teks).join("   ✦   ")
-      : `Selamat datang di ${settings.nama_masjid} — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.`;
+      : "Selamat datang di " +
+        settings.nama_masjid +
+        " — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.";
 
   const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
   const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
@@ -344,9 +465,9 @@ export default function MasjidDisplayPage() {
 
       {/* KONTEN UTAMA */}
       <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 px-4 pt-1 pb-3 min-h-0">
-        {/* AREA MEDIA & GRAFIK (8 KOLOM) */}
-        <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
-          {/* Keep-Alive: semua slide YouTube tetap terpasang agar lanjut & pre-warm mulus */}
+        {/* AREA MEDIA & PIE CHART (8 KOLOM) */}
+        <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate group rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
+          {/* Keep-Alive YouTube */}
           {youtubeVideos.map((yt) => {
             const ytIdStr = String(yt.id);
             const isYtActive =
@@ -360,17 +481,32 @@ export default function MasjidDisplayPage() {
                 url={yt.url_media}
                 judul={yt.judul}
                 isActive={isYtActive}
-                isPreWarm={preWarmYouTubeId === ytIdStr}
               />
             );
           })}
 
-          {/* Slide non-YouTube (Grafik, Gambar, Video MP4) */}
-          {!isActiveYouTube && (
+          {/* Keep-Alive Video MP4 */}
+          {mp4Videos.map((mp4) => {
+            const isMp4Active =
+              isActiveMp4 &&
+              activeSlide.kind === "media" &&
+              activeSlide.data.id === mp4.id;
+            return (
+              <Mp4SlidePlayer
+                key={mp4.id}
+                mediaId={String(mp4.id)}
+                url={mp4.url_media}
+                isActive={isMp4Active}
+              />
+            );
+          })}
+
+          {/* Slide non-Video (Pie Chart Keuangan & Gambar) */}
+          {!isActiveVideo && (
             <div className="relative z-10 w-full h-full">
               {activeSlide.kind === "grafik" ? (
                 <KasChart transaksi={transaksi} />
-              ) : activeSlide.data.tipe === "gambar" ? (
+              ) : (
                 <div className="relative w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
                   <img
                     src={activeSlide.data.url_media}
@@ -381,96 +517,145 @@ export default function MasjidDisplayPage() {
                     {activeSlide.data.judul}
                   </div>
                 </div>
-              ) : (
-                <video
-                  src={activeSlide.data.url_media}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  className="w-full h-full object-contain bg-[#0B2545]/50"
-                />
               )}
             </div>
           )}
 
+          {/* Indikator slide hanya tampil saat diarahkan mouse */}
           {daftarSlide.length > 1 && (
-            <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30">
+            <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
               {daftarSlide.map((_, idx) => (
                 <button
                   key={idx}
                   onClick={() => setSlideIndex(idx)}
-                  className={`h-2 rounded-full transition-all ${
-                    idx === slideIndex % daftarSlide.length
+                  className={
+                    "h-2 rounded-full transition-all " +
+                    (idx === slideIndex % daftarSlide.length
                       ? "w-6 bg-[#8CC0EB]"
-                      : "w-2 bg-white/50"
-                  }`}
+                      : "w-2 bg-white/50")
+                  }
                 />
               ))}
             </div>
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS & PENGUMUMAN */}
-        <aside className="lg:col-span-4 flex flex-col gap-4 min-h-0">
-          <div className="bg-[#FFEBCC]/70 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 shadow-xl">
-            <div className="flex items-center justify-between text-[#1B5E94] mb-1">
-              <span className="text-xs uppercase tracking-wider font-bold flex items-center gap-1.5">
-                <Wallet className="w-4 h-4 text-[#1B5E94]" /> Saldo Kas{" "}
-                {settings.nama_masjid}
-              </span>
+        {/* PANEL KANAN: SALDO AKHIR, RINCIAN PENGELUARAN TERAKHIR & PENGUMUMAN */}
+        <aside className="lg:col-span-4 flex flex-col gap-2.5 xl:gap-3 min-h-0">
+          {/* KARTU SALDO AKHIR */}
+          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-3 xl:px-5 xl:py-4 text-white shadow-xl">
+            <div className="text-xs xl:text-sm font-semibold text-white/95">
+              Saldo Akhir
             </div>
             <div
-              className="text-2xl lg:text-3xl font-extrabold text-[#0B2545] my-1"
+              className="text-2xl lg:text-3xl xl:text-4xl font-extrabold text-white mt-0.5 leading-tight tabular-nums drop-shadow-sm"
               style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
             >
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
-            <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-[#0B2545]/15 text-xs">
-              <div>
-                <span className="text-[#334E68] font-medium block">
-                  Total Pemasukan
-                </span>
-                <span className="text-[#047857] font-bold text-sm lg:text-base">
-                  + {formatRupiah(ringkasanKas.totalMasuk)}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#334E68] font-medium block">
-                  Total Debet / Keluar
-                </span>
-                <span className="text-[#BE123C] font-bold text-sm lg:text-base">
-                  - {formatRupiah(ringkasanKas.totalDebet)}
-                </span>
-              </div>
+            <div className="text-[11px] xl:text-xs text-white/85 mt-1">
+              Total Pemasukan - Total Pengeluaran
             </div>
           </div>
 
-          <div className="flex-1 bg-[#FFEBCC]/70 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 flex flex-col min-h-0 overflow-hidden shadow-xl">
+          {/* KARTU RINCIAN PENGELUARAN TERAKHIR (5 ITEM) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 shadow-xl">
             <h2
-              className="text-sm lg:text-base uppercase tracking-wider font-bold text-[#0B2545] flex items-center gap-2 mb-3"
+              className="text-sm xl:text-base font-bold text-[#0B2545] mb-1.5 xl:mb-2"
               style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
             >
-              <Megaphone className="w-4 h-4 text-[#B45309]" /> Informasi & Pengumuman
+              Rincian Pengeluaran Terakhir
             </h2>
-            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+            <div className="overflow-hidden">
+              <table className="w-full table-fixed border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#0B2545]/15 text-[10px] xl:text-xs font-semibold text-[#1B5E94]">
+                    <th className="pb-1 pr-1.5 w-[44%]">Uraian</th>
+                    <th className="pb-1 px-1 w-[31%]">Kategori</th>
+                    <th className="pb-1 pl-1.5 w-[25%] text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#0B2545]/10">
+                  {pengeluaranTerakhir.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="py-3 text-center text-xs text-[#334E68]"
+                      >
+                        Belum ada rincian pengeluaran.
+                      </td>
+                    </tr>
+                  ) : (
+                    pengeluaranTerakhir.map((item) => {
+                      const uraianText =
+                        (item.uraian && item.uraian.trim()) ||
+                        (item.keterangan && item.keterangan.trim()) ||
+                        (item.kategori && item.kategori.trim()) ||
+                        "Pengeluaran";
+                      const kategoriText =
+                        (item.kategori && item.kategori.trim()) || "Umum";
+                      return (
+                        <tr
+                          key={item.id}
+                          className="text-[11px] xl:text-xs text-[#0B2545]"
+                        >
+                          <td
+                            className="py-1.5 pr-1.5 font-medium truncate"
+                            title={uraianText}
+                          >
+                            {uraianText}
+                          </td>
+                          <td className="py-1.5 px-1">
+                            <span
+                              className={
+                                "inline-block max-w-full truncate px-2 py-0.5 rounded-full text-[10px] xl:text-[11px] font-semibold " +
+                                getKategoriBadgeClass(kategoriText)
+                              }
+                            >
+                              {kategoriText}
+                            </span>
+                          </td>
+                          <td className="py-1.5 pl-1.5 text-right font-bold whitespace-nowrap tabular-nums">
+                            {formatRupiah(Number(item.nominal) || 0)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* KARTU INFORMASI & PENGUMUMAN (Mengecil di Bawah) */}
+          <div className="flex-1 min-h-[6.5rem] bg-[#FFEBCC]/70 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-3.5 flex flex-col overflow-hidden shadow-xl">
+            <h2
+              className="shrink-0 text-xs xl:text-sm uppercase tracking-wider font-bold text-[#0B2545] flex items-center gap-1.5 mb-2"
+              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            >
+              <Megaphone className="w-3.5 h-3.5 xl:w-4 xl:h-4 text-[#B45309]" />{" "}
+              Informasi &amp; Pengumuman
+            </h2>
+            <div className="flex-1 space-y-2 overflow-y-auto pr-1">
               {pengumuman.length === 0 ? (
-                <p className="text-sm text-[#334E68] font-medium">
+                <p className="text-xs xl:text-sm text-[#334E68] font-medium">
                   Belum ada pengumuman aktif.
                 </p>
               ) : (
                 pengumuman.map((item) => (
                   <div
                     key={item.id}
-                    className="bg-white/60 border-l-4 border-[#1B5E94] rounded-r-xl p-3 shadow-sm"
+                    className="bg-white/60 border-l-4 border-[#1B5E94] rounded-r-xl px-2.5 py-2 shadow-sm"
                   >
                     <h3
-                      className="font-bold text-[#0B2545] text-base leading-snug"
-                      style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+                      className="font-bold text-[#0B2545] text-xs xl:text-sm leading-snug"
+                      style={{
+                        fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                      }}
                     >
                       {item.judul}
                     </h3>
-                    <p className="text-xs lg:text-sm text-[#1E3A5F] mt-1 whitespace-pre-line">
+                    <p className="text-[11px] xl:text-xs text-[#1E3A5F] mt-0.5 whitespace-pre-line">
                       {item.isi}
                     </p>
                   </div>
@@ -496,16 +681,18 @@ export default function MasjidDisplayPage() {
             return (
               <div
                 key={item.nama}
-                className={`rounded-xl px-4 py-2 text-center border backdrop-blur-md transition shadow-lg ${
-                  isNext
+                className={
+                  "rounded-xl px-4 py-2 text-center border backdrop-blur-md transition shadow-lg " +
+                  (isNext
                     ? "bg-[#1B5E94]/90 border-[#FFF9D2] text-white"
-                    : "bg-[#FFEBCC]/70 border-[#8CC0EB]/80 text-[#0B2545]"
-                }`}
+                    : "bg-[#FFEBCC]/70 border-[#8CC0EB]/80 text-[#0B2545]")
+                }
               >
                 <div
-                  className={`text-xs uppercase tracking-wider font-bold ${
-                    isNext ? "text-[#FFF9D2]" : "text-[#334E68]"
-                  }`}
+                  className={
+                    "text-xs uppercase tracking-wider font-bold " +
+                    (isNext ? "text-[#FFF9D2]" : "text-[#334E68]")
+                  }
                 >
                   {item.nama}
                 </div>
