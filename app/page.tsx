@@ -292,39 +292,33 @@ export default function MasjidDisplayPage() {
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
         style={{ backgroundImage: "url('/masjid4.jpeg')" }}
       />
-      {/* Lapisan 2: Overlay Tipis #FFF9D2 (Transparansi Rendah) */}
+      {/* Lapisan 2: Overlay Tipis #FFF9D2 */}
       <div
         aria-hidden="true"
         className="fixed inset-0 z-0 bg-[#FFF9D2]/20"
       />
 
-      {/* HEADER (Ramping, Overlay #8CC0EB) */}
-      <header className="relative z-10 flex items-center justify-between gap-3 px-4 lg:px-6 py-1.5 lg:py-2 bg-[#8CC0EB]/60 backdrop-blur-md border-b border-white/50 shadow-sm">
+      {/* HEADER (Gradasi #8CC0EB Menyatu ke Foto, Logo Tanpa Background Putih) */}
+      <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-4 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
         <div className="flex items-center shrink-0">
-          <div className="bg-white/75 backdrop-blur-sm rounded-xl px-2.5 py-1 shadow-sm border border-white/60">
-            <img
-              src="/logo-masjid.png"
-              alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
-              className="h-9 sm:h-10 lg:h-12 w-auto object-contain"
-            />
-          </div>
+          <img
+            src="/logo-masjid.png"
+            alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+            className="h-12 sm:h-14 lg:h-16 w-auto object-contain mix-blend-multiply"
+          />
         </div>
 
-        <div className="text-right leading-tight">
-          <div
-            className="text-base sm:text-lg lg:text-2xl font-bold text-[#0B2545]"
-            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-          >
-            {bersihkanHijriah(jadwal?.hijriah)}
-          </div>
-          <div className="text-xs sm:text-sm lg:text-base font-medium text-[#1E3A5F]">
-            {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
-          </div>
-        </div>
+        <button
+          onClick={toggleFullscreen}
+          title="Layar Penuh TV"
+          className="hidden lg:flex p-2 rounded-lg text-[#0B2545]/40 hover:text-[#0B2545] hover:bg-[#FFEBCC]/60 transition"
+        >
+          <Maximize className="w-5 h-5" />
+        </button>
       </header>
 
       {/* KONTEN UTAMA (Overlay #FFEBCC) */}
-      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 min-h-0">
+      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 px-4 pt-1 pb-3 min-h-0">
         {/* AREA MEDIA & GRAFIK (8 KOLOM) */}
         <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
           {activeSlide.kind === "grafik" ? (
@@ -446,8 +440,8 @@ export default function MasjidDisplayPage() {
         </aside>
       </main>
 
-      {/* BAR JADWAL SHOLAT (Overlay #FFEBCC, Aktif Biru Kubah) */}
-      <section className="relative z-10 px-4 pb-3">
+      {/* BAR JADWAL SHOLAT */}
+      <section className="relative z-10 px-4 pb-2">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {[
             { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
@@ -483,34 +477,39 @@ export default function MasjidDisplayPage() {
         </div>
       </section>
 
-      {/* FOOTER (Lebih Tebal, Overlay #8CC0EB: Running Text + Jam & Sholat Berikutnya) */}
-      <footer className="relative z-10 flex items-center justify-between gap-3 lg:gap-4 px-4 lg:px-6 py-2.5 lg:py-3 bg-[#8CC0EB]/60 backdrop-blur-md border-t border-white/50 shadow-inner">
-        <div className="flex-1 min-w-0 overflow-hidden pr-3 border-r border-[#0B2545]/20">
+      {/* FOOTER (Gradasi #8CC0EB Menyatu ke Foto: Tanggal Kiri | Running Text | Jam Kanan) */}
+      <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-2">
+        {/* Kiri: Tanggal Masehi & Hijriah (Overlay Senada Lebih Tua) */}
+        <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5 leading-tight">
+          <div className="text-xs sm:text-sm lg:text-base font-bold text-[#0B2545] whitespace-nowrap">
+            {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
+          </div>
+          <div
+            className="text-xs sm:text-sm lg:text-base font-semibold text-[#103766] whitespace-nowrap mt-0.5"
+            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+          >
+            {bersihkanHijriah(jadwal?.hijriah)}
+          </div>
+        </div>
+
+        {/* Tengah: Running Text */}
+        <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-4 pb-2.5">
           <div className="animate-marquee text-base sm:text-lg lg:text-xl font-bold text-[#0B2545] whitespace-nowrap">
             {teksBerjalanGabungan}
           </div>
         </div>
 
-        <div className="shrink-0 flex items-center gap-2.5 lg:gap-3">
-          <div className="bg-[#0B2545]/90 border border-[#FFF9D2]/60 px-3.5 lg:px-5 py-1.5 rounded-xl text-right shadow-md">
-            <div className="text-xl sm:text-3xl lg:text-4xl font-mono font-extrabold text-[#FFF9D2] leading-none tracking-wide">
-              {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
-            </div>
-            <div className="text-[0.65rem] lg:text-xs uppercase tracking-wider text-[#8CC0EB] mt-1 font-medium whitespace-nowrap">
-              Berikutnya:{" "}
-              <span className="text-[#FDE68A] font-bold">
-                {sholatBerikutnya.nama} ({sholatBerikutnya.waktu})
-              </span>
-            </div>
+        {/* Kanan: Jam & Sholat Berikutnya (Overlay Senada Lebih Tua) */}
+        <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5">
+          <div className="text-xl sm:text-3xl lg:text-4xl font-mono font-extrabold text-[#0B2545] leading-none tracking-wide">
+            {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
           </div>
-
-          <button
-            onClick={toggleFullscreen}
-            title="Layar Penuh TV"
-            className="hidden lg:flex p-2.5 rounded-xl bg-[#FFEBCC]/70 hover:bg-[#1B5E94] border border-white/60 text-[#0B2545] hover:text-white transition shadow-sm"
-          >
-            <Maximize className="w-5 h-5" />
-          </button>
+          <div className="text-[0.65rem] lg:text-xs uppercase tracking-wider text-[#103766] mt-1 font-bold whitespace-nowrap">
+            Berikutnya:{" "}
+            <span className="text-[#0B2545] font-extrabold">
+              {sholatBerikutnya.nama} ({sholatBerikutnya.waktu})
+            </span>
+          </div>
         </div>
       </footer>
     </div>
