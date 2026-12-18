@@ -10,7 +10,6 @@ import React, {
 import {
   supabase,
   PengaturanMasjid,
-  Pengumuman,
   RunningText,
   MediaDisplay,
   TransaksiKas,
@@ -19,32 +18,7 @@ import {
 import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import KasChart from "@/components/KasChart";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
-import { Megaphone, Maximize } from "lucide-react";
-
-type SlideItem =
-  | { kind: "grafik" }
-  | { kind: "media"; data: MediaDisplay };
-
-type TransaksiKasExtended = TransaksiKas & {
-  kategori?: string | null;
-  uraian?: string | null;
-  keterangan?: string | null;
-  created_at?: string | null;
-};
-
-function getKategoriBadgeClass(kategori: string): string {
-  const k = kategori.trim().toLowerCase();
-  if (k === "kegiatan masjid") {
-    return "bg-[#1D567D]/15 text-[#1D567D]";
-  }
-  if (k === "operasional") {
-    return "bg-[#3A886D]/15 text-[#27634E]";
-  }
-  if (k === "sosial & dakwah") {
-    return "bg-[#4082BA]/15 text-[#1B5E94]";
-  }
-  return "bg-slate-200/80 text-slate-700";
-}
+import { Maximize } from "lucide-react";
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
@@ -179,7 +153,6 @@ export default function MasjidDisplayPage() {
     durasi_slide_detik: 15,
   });
 
-  const [pengumuman, setPengumuman] = useState<Pengumuman[]>([]);
   const [runningTexts, setRunningTexts] = useState<RunningText[]>([]);
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
@@ -194,14 +167,8 @@ export default function MasjidDisplayPage() {
   }>({ aktif: false, sholat: "", sisaDetik: 0 });
 
   const loadSemuaData = useCallback(async () => {
-    const [resSet, resPeng, resRun, resMed, resKas] = await Promise.all([
+    const [resSet, resRun, resMed, resKas] = await Promise.all([
       supabase.from("pengaturan_masjid").select("*").eq("id", 1).single(),
-      supabase
-        .from("pengumuman")
-        .select("*")
-        .eq("aktif", true)
-        .order("created_at", { ascending: false })
-        .limit(2),
       supabase
         .from("running_text")
         .select("*")
@@ -219,7 +186,6 @@ export default function MasjidDisplayPage() {
     ]);
 
     if (resSet.data) setSettings(resSet.data);
-    if (resPeng.data) setPengumuman(resPeng.data);
     if (resRun.data) setRunningTexts(resRun.data);
     if (resMed.data) setMediaList(resMed.data);
     if (resKas.data) setTransaksi(resKas.data);
@@ -288,12 +254,6 @@ export default function MasjidDisplayPage() {
     return () => clearInterval(timer);
   }, [jadwal, settings]);
 
-  const daftarSlide: SlideItem[] = useMemo(() => {
-    const slides: SlideItem[] = [{ kind: "grafik" }];
-    mediaList.forEach((m) => slides.push({ kind: "media", data: m }));
-    return slides;
-  }, [mediaList]);
-
   const youtubeVideos = useMemo(
     () => mediaList.filter((m) => m.tipe === "youtube"),
     [mediaList]
@@ -305,23 +265,21 @@ export default function MasjidDisplayPage() {
   );
 
   useEffect(() => {
-    if (daftarSlide.length <= 1) return;
-    const currentSlide = daftarSlide[slideIndex % daftarSlide.length];
+    if (mediaList.length <= 1) return;
+    const currentMedia = mediaList[slideIndex % mediaList.length];
     const isVideo =
-      currentSlide?.kind === "media" &&
-      (currentSlide.data.tipe === "youtube" ||
-        currentSlide.data.tipe === "video_mp4");
+      currentMedia?.tipe === "youtube" || currentMedia?.tipe === "video_mp4";
 
     const durasiMs =
       (isVideo
         ? Math.max(settings.durasi_slide_detik, 30)
         : settings.durasi_slide_detik) * 1000;
     const interval = setTimeout(() => {
-      setSlideIndex((prev) => (prev + 1) % daftarSlide.length);
+      setSlideIndex((prev) => (prev + 1) % mediaList.length);
     }, durasiMs);
 
     return () => clearTimeout(interval);
-  }, [slideIndex, daftarSlide, settings.durasi_slide_detik]);
+  }, [slideIndex, mediaList, settings.durasi_slide_detik]);
 
   const ringkasanKas = useMemo(() => {
     let totalMasuk = 0;
@@ -336,27 +294,6 @@ export default function MasjidDisplayPage() {
       saldoAkhir: totalMasuk - totalDebet,
     };
   }, [transaksi]);
-
-  const pengeluaranTerakhir = useMemo(() => {
-    const ext = transaksi as TransaksiKasExtended[];
-    return ext
-      .filter((t) => t.jenis !== "pemasukan")
-      .slice()
-      .sort((a, b) => {
-        const cmpTgl = String(b.tanggal || "").localeCompare(
-          String(a.tanggal || "")
-        );
-        if (cmpTgl !== 0) return cmpTgl;
-        const cmpCreated = String(b.created_at || "").localeCompare(
-          String(a.created_at || "")
-        );
-        if (cmpCreated !== 0) return cmpCreated;
-        return String(b.id).localeCompare(String(a.id));
-      })
-      .slice(0, 5);
-  }, [transaksi]);
-
-  const pengumumanTerbaru = useMemo(() => pengumuman.slice(0, 2), [pengumuman]);
 
   const sholatBerikutnya = useMemo(() => {
     if (!jadwal || !now || jadwal.subuh === "--:--") {
@@ -387,13 +324,10 @@ export default function MasjidDisplayPage() {
     }
   };
 
-  const activeSlide: SlideItem = daftarSlide[slideIndex % daftarSlide.length] || {
-    kind: "grafik",
-  };
-  const isActiveYouTube =
-    activeSlide.kind === "media" && activeSlide.data.tipe === "youtube";
-  const isActiveMp4 =
-    activeSlide.kind === "media" && activeSlide.data.tipe === "video_mp4";
+  const activeIndex = mediaList.length > 0 ? slideIndex % mediaList.length : 0;
+  const activeMedia = mediaList.length > 0 ? mediaList[activeIndex] : null;
+  const isActiveYouTube = activeMedia?.tipe === "youtube";
+  const isActiveMp4 = activeMedia?.tipe === "video_mp4";
   const isActiveVideo = isActiveYouTube || isActiveMp4;
 
   const teksBerjalanGabungan =
@@ -448,7 +382,7 @@ export default function MasjidDisplayPage() {
       />
 
       {/* HEADER */}
-      <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-2.5 2xl:pb-3.5 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
+      <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-2 2xl:pb-3 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
         <div className="flex items-center shrink-0">
           <img
             src="/logo-masjid.png"
@@ -467,20 +401,16 @@ export default function MasjidDisplayPage() {
       </header>
 
       {/* KONTEN UTAMA */}
-      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 2xl:gap-4 px-4 pt-1 pb-2.5 min-h-0">
-        {/* AREA MEDIA & PIE CHART (7 KOLOM — lebih ringkas agar seluruh teks lebih besar) */}
+      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 2xl:gap-4 px-4 pt-1 pb-2 min-h-0">
+        {/* AREA POSTER & VIDEO (7 KOLOM) */}
         <section className="lg:col-span-7 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate group rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
           {/* Keep-Alive YouTube */}
           {youtubeVideos.map((yt) => {
-            const ytIdStr = String(yt.id);
-            const isYtActive =
-              isActiveYouTube &&
-              activeSlide.kind === "media" &&
-              activeSlide.data.id === yt.id;
+            const isYtActive = isActiveYouTube && activeMedia?.id === yt.id;
             return (
               <YouTubeSlidePlayer
                 key={yt.id}
-                mediaId={ytIdStr}
+                mediaId={String(yt.id)}
                 url={yt.url_media}
                 judul={yt.judul}
                 isActive={isYtActive}
@@ -490,10 +420,7 @@ export default function MasjidDisplayPage() {
 
           {/* Keep-Alive Video MP4 */}
           {mp4Videos.map((mp4) => {
-            const isMp4Active =
-              isActiveMp4 &&
-              activeSlide.kind === "media" &&
-              activeSlide.data.id === mp4.id;
+            const isMp4Active = isActiveMp4 && activeMedia?.id === mp4.id;
             return (
               <Mp4SlidePlayer
                 key={mp4.id}
@@ -504,38 +431,48 @@ export default function MasjidDisplayPage() {
             );
           })}
 
-          {/* Slide non-Video (Pie Chart Keuangan & Gambar) */}
+          {/* Slide Gambar / Fallback jika belum ada media */}
           {!isActiveVideo && (
-            <div className="relative z-10 w-full h-full">
-              {activeSlide.kind === "grafik" ? (
-                <KasChart transaksi={transaksi} />
-              ) : (
-                <div className="relative w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
+            <div className="relative z-10 w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
+              {activeMedia ? (
+                <>
                   <img
-                    src={activeSlide.data.url_media}
-                    alt={activeSlide.data.judul}
+                    src={activeMedia.url_media}
+                    alt={activeMedia.judul}
                     className="max-h-full max-w-full object-contain"
                   />
                   <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3.5 py-1.5 rounded-lg text-sm xl:text-base 2xl:text-xl font-semibold text-[#FFF9D2]">
-                    {activeSlide.data.judul}
+                    {activeMedia.judul}
                   </div>
+                </>
+              ) : (
+                <div className="text-center px-6">
+                  <p
+                    className="text-lg xl:text-xl 2xl:text-2xl font-bold text-[#FFF9D2]"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {settings.nama_masjid}
+                  </p>
+                  <p className="text-xs xl:text-sm 2xl:text-base text-white/80 mt-1">
+                    Belum ada poster atau video aktif. Tambahkan melalui halaman Admin.
+                  </p>
                 </div>
               )}
             </div>
           )}
 
           {/* Indikator slide hanya tampil saat diarahkan mouse */}
-          {daftarSlide.length > 1 && (
+          {mediaList.length > 1 && (
             <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              {daftarSlide.map((_, idx) => (
+              {mediaList.map((m, idx) => (
                 <button
-                  key={idx}
+                  key={m.id}
                   onClick={() => setSlideIndex(idx)}
                   className={
                     "h-2 rounded-full transition-all " +
-                    (idx === slideIndex % daftarSlide.length
-                      ? "w-6 bg-[#8CC0EB]"
-                      : "w-2 bg-white/50")
+                    (idx === activeIndex ? "w-6 bg-[#8CC0EB]" : "w-2 bg-white/50")
                   }
                 />
               ))}
@@ -543,126 +480,69 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS MASJID, RINCIAN PENGELUARAN TERAKHIR & 2 PENGUMUMAN (5 KOLOM) */}
-        <aside className="lg:col-span-5 flex flex-col gap-2.5 xl:gap-3 2xl:gap-4 min-h-0">
+        {/* PANEL KANAN: SALDO KAS MASJID, LAPORAN KEUANGAN MASJID & QRIS INFAK (5 KOLOM) */}
+        <aside className="lg:col-span-5 flex flex-col gap-2 xl:gap-2.5 2xl:gap-3 min-h-0">
           {/* KARTU SALDO KAS MASJID */}
-          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-2.5 xl:px-5 xl:py-3.5 2xl:px-7 2xl:py-5 text-white shadow-xl">
-            <div className="text-sm xl:text-base 2xl:text-xl font-semibold text-white/95">
+          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-2 xl:px-5 xl:py-2.5 2xl:px-6 2xl:py-3.5 text-white shadow-xl">
+            <div className="text-xs xl:text-sm 2xl:text-lg font-semibold text-white/95 leading-tight">
               Saldo Kas Masjid
             </div>
             <div
-              className="text-3xl lg:text-[2rem] xl:text-[2.35rem] 2xl:text-[3.35rem] font-extrabold text-white mt-1 leading-none tabular-nums drop-shadow-sm"
+              className="text-2xl lg:text-[1.75rem] xl:text-[2rem] 2xl:text-[2.75rem] font-extrabold text-white mt-0.5 leading-tight tabular-nums drop-shadow-sm"
               style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
             >
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
           </div>
 
-          {/* KARTU RINCIAN PENGELUARAN TERAKHIR (5 ITEM) */}
-          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-2.5 xl:p-3.5 2xl:p-5 shadow-xl">
-            <h2
-              className="text-sm xl:text-base 2xl:text-[1.35rem] font-bold text-[#0B2545] mb-1.5 xl:mb-2 2xl:mb-3"
-              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-            >
-              Rincian Pengeluaran Terakhir
-            </h2>
-            <div className="overflow-hidden">
-              <table className="w-full table-fixed border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[#0B2545]/15 text-[11px] xl:text-xs 2xl:text-[0.95rem] font-bold text-[#1B5E94]">
-                    <th className="pb-1 2xl:pb-2 pr-1.5 w-[42%]">Uraian</th>
-                    <th className="pb-1 2xl:pb-2 px-1 w-[32%]">Kategori</th>
-                    <th className="pb-1 2xl:pb-2 pl-1.5 w-[26%] text-right">
-                      Nominal
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#0B2545]/10">
-                  {pengeluaranTerakhir.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={3}
-                        className="py-3 text-center text-xs xl:text-sm 2xl:text-base text-[#334E68]"
-                      >
-                        Belum ada rincian pengeluaran.
-                      </td>
-                    </tr>
-                  ) : (
-                    pengeluaranTerakhir.map((item) => {
-                      const uraianText =
-                        (item.uraian && item.uraian.trim()) ||
-                        (item.keterangan && item.keterangan.trim()) ||
-                        (item.kategori && item.kategori.trim()) ||
-                        "Pengeluaran";
-                      const kategoriText =
-                        (item.kategori && item.kategori.trim()) || "Umum";
-                      return (
-                        <tr
-                          key={item.id}
-                          className="text-xs xl:text-[13px] 2xl:text-[1.08rem] text-[#0B2545]"
-                        >
-                          <td
-                            className="py-1 xl:py-1.5 2xl:py-2 pr-1.5 font-semibold truncate"
-                            title={uraianText}
-                          >
-                            {uraianText}
-                          </td>
-                          <td className="py-1 xl:py-1.5 2xl:py-2 px-1">
-                            <span
-                              className={
-                                "inline-block max-w-full truncate px-2 py-0.5 2xl:px-3 2xl:py-1 rounded-full text-[10px] xl:text-xs 2xl:text-[0.9rem] font-semibold " +
-                                getKategoriBadgeClass(kategoriText)
-                              }
-                            >
-                              {kategoriText}
-                            </span>
-                          </td>
-                          <td className="py-1 xl:py-1.5 2xl:py-2 pl-1.5 text-right font-extrabold whitespace-nowrap tabular-nums">
-                            {formatRupiah(Number(item.nominal) || 0)}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+          {/* KARTU LAPORAN KEUANGAN MASJID (Pie/Donut Chart Pemasukan & Pengeluaran) */}
+          <div className="flex-1 min-h-[16rem] lg:min-h-0">
+            <KasChart transaksi={transaksi} />
           </div>
 
-          {/* KARTU INFORMASI & PENGUMUMAN (Hanya 2 terbaru, tanpa scrollbar) */}
-          <div className="flex-1 min-h-0 bg-[#FFEBCC]/70 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-2.5 xl:p-3.5 2xl:p-5 flex flex-col overflow-hidden shadow-xl">
-            <h2
-              className="shrink-0 text-sm xl:text-base 2xl:text-[1.25rem] uppercase tracking-wider font-bold text-[#0B2545] flex items-center gap-2 mb-1.5 xl:mb-2 2xl:mb-3"
-              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-            >
-              <Megaphone className="w-4 h-4 2xl:w-5 2xl:h-5 text-[#B45309] shrink-0" />{" "}
-              Informasi &amp; Pengumuman
-            </h2>
-            <div className="flex-1 min-h-0 flex flex-col gap-2 2xl:gap-3 overflow-hidden">
-              {pengumumanTerbaru.length === 0 ? (
-                <p className="text-xs xl:text-sm 2xl:text-lg text-[#334E68] font-medium">
-                  Belum ada pengumuman aktif.
-                </p>
-              ) : (
-                pengumumanTerbaru.map((item) => (
-                  <div
-                    key={item.id}
-                    className="shrink-0 bg-white/65 border-l-4 2xl:border-l-[6px] border-[#1B5E94] rounded-r-xl px-3 py-1.5 xl:px-3.5 xl:py-2 2xl:px-4 2xl:py-3 shadow-sm overflow-hidden"
-                  >
-                    <h3
-                      className="font-bold text-[#0B2545] text-xs xl:text-[15px] 2xl:text-[1.25rem] leading-snug line-clamp-1"
-                      style={{
-                        fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                      }}
-                    >
-                      {item.judul}
-                    </h3>
-                    <p className="text-[11px] xl:text-[13px] 2xl:text-[1.08rem] text-[#1E3A5F] mt-0.5 leading-snug whitespace-pre-line line-clamp-2 2xl:line-clamp-3">
-                      {item.isi}
-                    </p>
+          {/* KARTU QRIS INFAK & REKENING BSI */}
+          <div className="shrink-0 bg-[#FFEBCC]/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-2.5 xl:p-3 2xl:p-4 shadow-xl flex items-center gap-3 xl:gap-4 2xl:gap-5">
+            {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
+            <div className="shrink-0 flex flex-col items-center justify-center">
+              <div className="bg-white p-1.5 2xl:p-2 rounded-xl shadow-md border border-[#8CC0EB]/50">
+                <img
+                  src="/qris-infak.png"
+                  alt="QRIS Infak Masjid Asy-Syifa'"
+                  className="w-[5.25rem] h-[5.25rem] sm:w-[6rem] sm:h-[6rem] lg:w-[5.5rem] lg:h-[5.5rem] xl:w-[6.75rem] xl:h-[6.75rem] 2xl:w-[9.25rem] 2xl:h-[9.25rem] object-contain"
+                />
+              </div>
+              <span className="mt-1 2xl:mt-1.5 text-[10px] xl:text-xs 2xl:text-[0.95rem] font-extrabold text-[#0B2545] tracking-wide whitespace-nowrap">
+                Pindai untuk infak
+              </span>
+            </div>
+
+            {/* Kanan: Logo Lazismu RSM Lamongan & Logo BSI + No. Rekening */}
+            <div className="flex-1 min-w-0 flex flex-col items-center justify-center text-center gap-2 xl:gap-2.5 2xl:gap-3.5">
+              <div className="flex items-center justify-center w-full">
+                <img
+                  src="/logo-lazismu.png"
+                  alt="Lazismu RSM Lamongan"
+                  className="h-9 sm:h-10 lg:h-9 xl:h-11 2xl:h-16 w-auto max-w-full object-contain mix-blend-multiply"
+                />
+              </div>
+
+              <div className="w-full h-px bg-[#0B2545]/15" />
+
+              <div className="flex items-center justify-center gap-2 xl:gap-3 2xl:gap-4 w-full min-w-0">
+                <img
+                  src="/logo-bsi.png"
+                  alt="Bank Syariah Indonesia"
+                  className="h-8 sm:h-9 lg:h-8 xl:h-10 2xl:h-14 w-auto shrink-0 object-contain mix-blend-multiply"
+                />
+                <div className="text-left min-w-0 leading-tight">
+                  <div className="text-base sm:text-lg lg:text-base xl:text-xl 2xl:text-[1.75rem] font-mono font-extrabold text-[#006B68] tracking-tight whitespace-nowrap tabular-nums">
+                    7250390615
                   </div>
-                ))
-              )}
+                  <div className="text-[11px] sm:text-xs lg:text-[11px] xl:text-[13px] 2xl:text-[1.05rem] font-bold text-[#0B2545] mt-0.5 truncate">
+                    an. Lazismu KLL RSML
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </aside>
