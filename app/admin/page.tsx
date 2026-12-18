@@ -4,7 +4,6 @@ import React, { useEffect, useState, useCallback } from "react";
 import {
   supabase,
   PengaturanMasjid,
-  Pengumuman,
   RunningText,
   MediaDisplay,
   TransaksiKas,
@@ -59,16 +58,16 @@ export default function AdminMasjidPage() {
   const [authError, setAuthError] = useState("");
   const [notif, setNotif] = useState("");
 
-  const [tab, setTab] = useState<
-    "pengaturan" | "pengumuman" | "running" | "media" | "kas"
-  >("pengaturan");
+  const [tab, setTab] = useState<"pengaturan" | "running" | "media" | "kas">(
+    "pengaturan"
+  );
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
     id: 1,
     nama_masjid: "Masjid Asyifa",
     alamat: "Kota Lamongan, Kab. Lamongan, Jawa Timur",
     lokasi_nama: "Kota Lamongan, Jawa Timur",
-    lat: -7.1190,
+    lat: -7.119,
     lng: 112.4172,
     iqomah_subuh: 12,
     iqomah_dzuhur: 10,
@@ -81,13 +80,10 @@ export default function AdminMasjidPage() {
   const [keywordKota, setKeywordKota] = useState("Lamongan");
   const [hasilKota, setHasilKota] = useState<LokasiKHGT[]>([]);
 
-  const [pengumumanList, setPengumumanList] = useState<Pengumuman[]>([]);
   const [runningList, setRunningList] = useState<RunningText[]>([]);
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
   const [kasList, setKasList] = useState<TransaksiKas[]>([]);
 
-  const [judulPeng, setJudulPeng] = useState("");
-  const [isiPeng, setIsiPeng] = useState("");
   const [teksRun, setTeksRun] = useState("");
 
   const [judulMedia, setJudulMedia] = useState("");
@@ -111,16 +107,23 @@ export default function AdminMasjidPage() {
   };
 
   const fetchSemua = useCallback(async () => {
-    const [resSet, resPeng, resRun, resMed, resKas] = await Promise.all([
+    const [resSet, resRun, resMed, resKas] = await Promise.all([
       supabase.from("pengaturan_masjid").select("*").eq("id", 1).single(),
-      supabase.from("pengumuman").select("*").order("created_at", { ascending: false }),
-      supabase.from("running_text").select("*").order("urutan", { ascending: true }),
-      supabase.from("media_display").select("*").order("created_at", { ascending: false }),
-      supabase.from("transaksi_kas").select("*").order("tanggal", { ascending: false }),
+      supabase
+        .from("running_text")
+        .select("*")
+        .order("urutan", { ascending: true }),
+      supabase
+        .from("media_display")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("transaksi_kas")
+        .select("*")
+        .order("tanggal", { ascending: false }),
     ]);
 
     if (resSet.data) setSettings(resSet.data);
-    if (resPeng.data) setPengumumanList(resPeng.data);
     if (resRun.data) setRunningList(resRun.data);
     if (resMed.data) setMediaList(resMed.data);
     if (resKas.data) setKasList(resKas.data);
@@ -165,16 +168,6 @@ export default function AdminMasjidPage() {
     e.preventDefault();
     await supabase.from("pengaturan_masjid").upsert(settings);
     tampilkanNotif("Pengaturan Masjid Asyifa & jadwal KHGT berhasil disimpan!");
-  };
-
-  const tambahPengumuman = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!judulPeng || !isiPeng) return;
-    await supabase.from("pengumuman").insert({ judul: judulPeng, isi: isiPeng });
-    setJudulPeng("");
-    setIsiPeng("");
-    fetchSemua();
-    tampilkanNotif("Pengumuman ditambahkan ke layar TV.");
   };
 
   const tambahRunning = async (e: React.FormEvent) => {
@@ -222,7 +215,9 @@ export default function AdminMasjidPage() {
       fetchSemua();
       tampilkanNotif("Media poster/video berhasil ditayangkan.");
     } catch {
-      tampilkanNotif("Gagal mengunggah media. Periksa ukuran file atau bucket Supabase.");
+      tampilkanNotif(
+        "Gagal mengunggah media. Periksa ukuran file atau bucket Supabase."
+      );
     } finally {
       setUploading(false);
     }
@@ -332,7 +327,6 @@ export default function AdminMasjidPage() {
           { id: "pengaturan", label: "Identitas & Lokasi KHGT" },
           { id: "kas", label: "Keuangan & Grafik Kas" },
           { id: "media", label: "Poster & Video" },
-          { id: "pengumuman", label: "Pengumuman Teks" },
           { id: "running", label: "Running Text" },
         ].map((item) => (
           <button
@@ -357,7 +351,9 @@ export default function AdminMasjidPage() {
         >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Nama Masjid</label>
+              <label className="text-xs text-slate-400 block mb-1">
+                Nama Masjid
+              </label>
               <input
                 type="text"
                 value={settings.nama_masjid}
@@ -368,7 +364,9 @@ export default function AdminMasjidPage() {
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Alamat Lengkap Masjid</label>
+              <label className="text-xs text-slate-400 block mb-1">
+                Alamat Lengkap Masjid
+              </label>
               <input
                 type="text"
                 value={settings.alamat}
@@ -423,7 +421,9 @@ export default function AdminMasjidPage() {
               </div>
             )}
             <p className="text-xs text-slate-400">
-              Lokasi Aktif: <strong className="text-white">{settings.lokasi_nama}</strong> | Lat: {settings.lat}, Lng: {settings.lng}
+              Lokasi Aktif:{" "}
+              <strong className="text-white">{settings.lokasi_nama}</strong> |
+              Lat: {settings.lat}, Lng: {settings.lng}
             </p>
           </div>
 
@@ -472,7 +472,9 @@ export default function AdminMasjidPage() {
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Tanggal</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Tanggal
+                </label>
                 <input
                   type="date"
                   required
@@ -482,7 +484,9 @@ export default function AdminMasjidPage() {
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Jenis</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Jenis
+                </label>
                 <select
                   value={jenisKas}
                   onChange={(e) => {
@@ -501,7 +505,9 @@ export default function AdminMasjidPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Kategori</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Kategori
+                </label>
                 <select
                   value={kategoriKas}
                   onChange={(e) => setKategoriKas(e.target.value)}
@@ -515,7 +521,9 @@ export default function AdminMasjidPage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Nominal (Rp)
+                </label>
                 <input
                   type="number"
                   required
@@ -587,11 +595,16 @@ export default function AdminMasjidPage() {
                               : "bg-rose-950 text-rose-400")
                           }
                         >
-                          {k.jenis === "pemasukan" ? "PEMASUKAN" : "PENGELUARAN"}
+                          {k.jenis === "pemasukan"
+                            ? "PEMASUKAN"
+                            : "PENGELUARAN"}
                         </span>
                       </td>
                       <td className="p-3 whitespace-nowrap">{k.kategori}</td>
-                      <td className="p-3 text-slate-300 max-w-xs truncate" title={uraianText}>
+                      <td
+                        className="p-3 text-slate-300 max-w-xs truncate"
+                        title={uraianText}
+                      >
                         {uraianText}
                       </td>
                       <td className="p-3 font-mono font-bold whitespace-nowrap">
@@ -600,7 +613,10 @@ export default function AdminMasjidPage() {
                       <td className="p-3 text-right whitespace-nowrap">
                         <button
                           onClick={async () => {
-                            await supabase.from("transaksi_kas").delete().eq("id", k.id);
+                            await supabase
+                              .from("transaksi_kas")
+                              .delete()
+                              .eq("id", k.id);
                             fetchSemua();
                           }}
                           className="text-rose-400 hover:text-rose-300"
@@ -625,7 +641,9 @@ export default function AdminMasjidPage() {
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Judul Poster / Video</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Judul Poster / Video
+                </label>
                 <input
                   type="text"
                   required
@@ -635,7 +653,9 @@ export default function AdminMasjidPage() {
                 />
               </div>
               <div>
-                <label className="text-xs text-slate-400 block mb-1">Tipe Konten</label>
+                <label className="text-xs text-slate-400 block mb-1">
+                  Tipe Konten
+                </label>
                 <select
                   value={tipeMedia}
                   onChange={(e) =>
@@ -699,77 +719,21 @@ export default function AdminMasjidPage() {
                     {m.tipe}
                   </span>
                   <h3 className="font-bold text-white mt-2">{m.judul}</h3>
-                  <p className="text-xs text-slate-400 truncate mt-1">{m.url_media}</p>
+                  <p className="text-xs text-slate-400 truncate mt-1">
+                    {m.url_media}
+                  </p>
                 </div>
                 <button
                   onClick={async () => {
-                    await supabase.from("media_display").delete().eq("id", m.id);
+                    await supabase
+                      .from("media_display")
+                      .delete()
+                      .eq("id", m.id);
                     fetchSemua();
                   }}
                   className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 self-end"
                 >
                   <Trash2 className="w-4 h-4" /> Hapus
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {tab === "pengumuman" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahPengumuman}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Judul Pengumuman</label>
-              <input
-                type="text"
-                required
-                placeholder="Misal: Petugas Khutbah Jumat Pekan Ini"
-                value={judulPeng}
-                onChange={(e) => setJudulPeng(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Isi Pengumuman</label>
-              <textarea
-                rows={3}
-                required
-                placeholder="Khatib: Ust. Ahmad Fauzi | Imam: Ust. Ridwan..."
-                value={isiPeng}
-                onChange={(e) => setIsiPeng(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm"
-            >
-              Tambah Pengumuman
-            </button>
-          </form>
-
-          <div className="space-y-3">
-            {pengumumanList.map((p) => (
-              <div
-                key={p.id}
-                className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-start gap-4"
-              >
-                <div>
-                  <h3 className="font-bold text-white">{p.judul}</h3>
-                  <p className="text-sm text-slate-300 mt-1 whitespace-pre-line">{p.isi}</p>
-                </div>
-                <button
-                  onClick={async () => {
-                    await supabase.from("pengumuman").delete().eq("id", p.id);
-                    fetchSemua();
-                  }}
-                  className="text-rose-400 hover:text-rose-300"
-                >
-                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             ))}
@@ -808,7 +772,10 @@ export default function AdminMasjidPage() {
                 <span className="text-sm text-slate-200">{r.teks}</span>
                 <button
                   onClick={async () => {
-                    await supabase.from("running_text").delete().eq("id", r.id);
+                    await supabase
+                      .from("running_text")
+                      .delete()
+                      .eq("id", r.id);
                     fetchSemua();
                   }}
                   className="text-rose-400 hover:text-rose-300"
