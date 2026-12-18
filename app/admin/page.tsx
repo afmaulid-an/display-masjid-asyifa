@@ -9,6 +9,8 @@ import {
   MediaDisplay,
   TransaksiKas,
   formatRupiah,
+  KATEGORI_PEMASUKAN,
+  KATEGORI_PENGELUARAN,
 } from "@/lib/supabase";
 import { cariLokasiKHGT, LokasiKHGT } from "@/lib/khgt";
 import {
@@ -20,6 +22,11 @@ import {
   CheckCircle2,
   Tv,
 } from "lucide-react";
+
+type TransaksiKasRow = TransaksiKas & {
+  uraian?: string | null;
+  keterangan?: string | null;
+};
 
 async function kompresGambar(file: File): Promise<Blob> {
   return new Promise((resolve) => {
@@ -42,7 +49,7 @@ function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
   const bulan = String(date.getMonth() + 1).padStart(2, "0");
   const hari = String(date.getDate()).padStart(2, "0");
-  return `${tahun}-${bulan}-${hari}`;
+  return tahun + "-" + bulan + "-" + hari;
 }
 
 export default function AdminMasjidPage() {
@@ -91,9 +98,12 @@ export default function AdminMasjidPage() {
 
   const [tglKas, setTglKas] = useState(formatTanggalLokal(new Date()));
   const [jenisKas, setJenisKas] = useState<"pemasukan" | "debet">("pemasukan");
-  const [kategoriKas, setKategoriKas] = useState("Infaq Jumat");
+  const [kategoriKas, setKategoriKas] = useState<string>(KATEGORI_PEMASUKAN[0]);
   const [nominalKas, setNominalKas] = useState("");
   const [ketKas, setKetKas] = useState("");
+
+  const opsiKategori: readonly string[] =
+    jenisKas === "pemasukan" ? KATEGORI_PEMASUKAN : KATEGORI_PENGELUARAN;
 
   const tampilkanNotif = (pesan: string) => {
     setNotif(pesan);
@@ -187,7 +197,7 @@ export default function AdminMasjidPage() {
       let finalUrl = urlYoutube;
       if (tipeMedia === "gambar" && filePoster) {
         const compressed = await kompresGambar(filePoster);
-        const fileName = `poster_${Date.now()}.jpg`;
+        const fileName = "poster_" + Date.now() + ".jpg";
         const { error: upErr } = await supabase.storage
           .from("media-masjid")
           .upload(fileName, compressed, { contentType: "image/jpeg" });
@@ -221,13 +231,17 @@ export default function AdminMasjidPage() {
   const tambahKas = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nominalKas) return;
-    await supabase.from("transaksi_kas").insert({
+    const { error } = await supabase.from("transaksi_kas").insert({
       tanggal: tglKas,
       jenis: jenisKas,
       kategori: kategoriKas,
       nominal: Number(nominalKas),
-      keterangan: ketKas,
+      keterangan: ketKas.trim(),
     });
+    if (error) {
+      tampilkanNotif("Gagal menyimpan transaksi: " + error.message);
+      return;
+    }
     setNominalKas("");
     setKetKas("");
     fetchSemua();
@@ -324,11 +338,12 @@ export default function AdminMasjidPage() {
           <button
             key={item.id}
             onClick={() => setTab(item.id as typeof tab)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              tab === item.id
+            className={
+              "px-4 py-2 rounded-xl text-sm font-semibold transition " +
+              (tab === item.id
                 ? "bg-emerald-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-white"
-            }`}
+                : "bg-slate-900 text-slate-400 hover:text-white")
+            }
           >
             {item.label}
           </button>
@@ -453,102 +468,149 @@ export default function AdminMasjidPage() {
         <div className="space-y-6">
           <form
             onSubmit={tambahKas}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 grid grid-cols-1 md:grid-cols-5 gap-3 items-end"
+            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
           >
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Tanggal</label>
-              <input
-                type="date"
-                value={tglKas}
-                onChange={(e) => setTglKas(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Tanggal</label>
+                <input
+                  type="date"
+                  required
+                  value={tglKas}
+                  onChange={(e) => setTglKas(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Jenis</label>
+                <select
+                  value={jenisKas}
+                  onChange={(e) => {
+                    const jenisBaru = e.target.value as "pemasukan" | "debet";
+                    setJenisKas(jenisBaru);
+                    setKategoriKas(
+                      jenisBaru === "pemasukan"
+                        ? KATEGORI_PEMASUKAN[0]
+                        : KATEGORI_PENGELUARAN[0]
+                    );
+                  }}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                >
+                  <option value="pemasukan">Pemasukan (+)</option>
+                  <option value="debet">Pengeluaran / Debet (-)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Kategori</label>
+                <select
+                  value={kategoriKas}
+                  onChange={(e) => setKategoriKas(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                >
+                  {opsiKategori.map((kat) => (
+                    <option key={kat} value={kat}>
+                      {kat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  placeholder="500000"
+                  value={nominalKas}
+                  onChange={(e) => setNominalKas(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Jenis</label>
-              <select
-                value={jenisKas}
-                onChange={(e) =>
-                  setJenisKas(e.target.value as "pemasukan" | "debet")
-                }
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-              >
-                <option value="pemasukan">Pemasukan (+)</option>
-                <option value="debet">Debet / Keluar (-)</option>
-              </select>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+              <div className="md:col-span-9">
+                <label className="text-xs text-slate-400 block mb-1">
+                  Uraian / Keterangan
+                </label>
+                <input
+                  type="text"
+                  placeholder={
+                    jenisKas === "pemasukan"
+                      ? "Contoh: Infak Kotak Jumat Pekan ke-3"
+                      : "Contoh: Kajian Rutin & Konsumsi / Tagihan Listrik & Air"
+                  }
+                  value={ketKas}
+                  onChange={(e) => setKetKas(e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <button
+                  type="submit"
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-sm flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-4 h-4" /> Simpan
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Kategori</label>
-              <input
-                type="text"
-                placeholder="Misal: Infaq Jumat / Listrik"
-                value={kategoriKas}
-                onChange={(e) => setKategoriKas(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
-              <input
-                type="number"
-                required
-                placeholder="500000"
-                value={nominalKas}
-                onChange={(e) => setNominalKas(e.target.value)}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-sm flex items-center justify-center gap-1"
-            >
-              <Plus className="w-4 h-4" /> Simpan
-            </button>
           </form>
 
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <table className="w-full text-left text-sm">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-[640px]">
               <thead className="bg-slate-800 text-slate-300 text-xs uppercase">
                 <tr>
                   <th className="p-3">Tanggal</th>
                   <th className="p-3">Jenis</th>
                   <th className="p-3">Kategori</th>
+                  <th className="p-3">Uraian</th>
                   <th className="p-3">Nominal</th>
                   <th className="p-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
-                {kasList.map((k) => (
-                  <tr key={k.id}>
-                    <td className="p-3">{k.tanggal}</td>
-                    <td className="p-3">
-                      <span
-                        className={`px-2 py-0.5 rounded text-xs font-bold ${
-                          k.jenis === "pemasukan"
-                            ? "bg-emerald-950 text-emerald-400"
-                            : "bg-rose-950 text-rose-400"
-                        }`}
-                      >
-                        {k.jenis.toUpperCase()}
-                      </span>
-                    </td>
-                    <td className="p-3">{k.kategori}</td>
-                    <td className="p-3 font-mono font-bold">
-                      {formatRupiah(k.nominal)}
-                    </td>
-                    <td className="p-3 text-right">
-                      <button
-                        onClick={async () => {
-                          await supabase.from("transaksi_kas").delete().eq("id", k.id);
-                          fetchSemua();
-                        }}
-                        className="text-rose-400 hover:text-rose-300"
-                      >
-                        <Trash2 className="w-4 h-4 inline" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {kasList.map((k) => {
+                  const row = k as TransaksiKasRow;
+                  const uraianText =
+                    (row.uraian && row.uraian.trim()) ||
+                    (row.keterangan && row.keterangan.trim()) ||
+                    "-";
+                  return (
+                    <tr key={k.id}>
+                      <td className="p-3 whitespace-nowrap">{k.tanggal}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        <span
+                          className={
+                            "px-2 py-0.5 rounded text-xs font-bold " +
+                            (k.jenis === "pemasukan"
+                              ? "bg-emerald-950 text-emerald-400"
+                              : "bg-rose-950 text-rose-400")
+                          }
+                        >
+                          {k.jenis === "pemasukan" ? "PEMASUKAN" : "PENGELUARAN"}
+                        </span>
+                      </td>
+                      <td className="p-3 whitespace-nowrap">{k.kategori}</td>
+                      <td className="p-3 text-slate-300 max-w-xs truncate" title={uraianText}>
+                        {uraianText}
+                      </td>
+                      <td className="p-3 font-mono font-bold whitespace-nowrap">
+                        {formatRupiah(Number(k.nominal) || 0)}
+                      </td>
+                      <td className="p-3 text-right whitespace-nowrap">
+                        <button
+                          onClick={async () => {
+                            await supabase.from("transaksi_kas").delete().eq("id", k.id);
+                            fetchSemua();
+                          }}
+                          className="text-rose-400 hover:text-rose-300"
+                        >
+                          <Trash2 className="w-4 h-4 inline" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
