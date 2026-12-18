@@ -12,21 +12,12 @@ import {
 } from "@/lib/supabase";
 import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import KasChart from "@/components/KasChart";
+import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
 import { Wallet, Megaphone, Maximize } from "lucide-react";
 
 type SlideItem =
   | { kind: "grafik" }
   | { kind: "media"; data: MediaDisplay };
-
-function ubahKeYouTubeEmbed(url: string): string {
-  const regExp =
-    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-  const match = url.match(regExp);
-  if (match && match[1]) {
-    return `https://www.youtube.com/embed/${match[1]}?autoplay=1&mute=1&loop=1&playlist=${match[1]}&controls=0&rel=0`;
-  }
-  return url;
-}
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
@@ -183,6 +174,11 @@ export default function MasjidDisplayPage() {
     return slides;
   }, [mediaList]);
 
+  const youtubeVideos = useMemo(
+    () => mediaList.filter((m) => m.tipe === "youtube"),
+    [mediaList]
+  );
+
   useEffect(() => {
     if (daftarSlide.length <= 1) return;
     const currentSlide = daftarSlide[slideIndex % daftarSlide.length];
@@ -248,6 +244,8 @@ export default function MasjidDisplayPage() {
   const activeSlide: SlideItem = daftarSlide[slideIndex % daftarSlide.length] || {
     kind: "grafik",
   };
+  const isActiveYouTube =
+    activeSlide.kind === "media" && activeSlide.data.tipe === "youtube";
 
   const teksBerjalanGabungan =
     runningTexts.length > 0
@@ -298,7 +296,7 @@ export default function MasjidDisplayPage() {
         className="fixed inset-0 z-0 bg-[#FFF9D2]/20"
       />
 
-      {/* HEADER (Gradasi #8CC0EB Menyatu ke Foto, Logo Tanpa Background Putih) */}
+      {/* HEADER */}
       <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-4 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
         <div className="flex items-center shrink-0">
           <img
@@ -317,44 +315,58 @@ export default function MasjidDisplayPage() {
         </button>
       </header>
 
-      {/* KONTEN UTAMA (Overlay #FFEBCC) */}
+      {/* KONTEN UTAMA */}
       <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 px-4 pt-1 pb-3 min-h-0">
         {/* AREA MEDIA & GRAFIK (8 KOLOM) */}
-        <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
-          {activeSlide.kind === "grafik" ? (
-            <KasChart transaksi={transaksi} />
-          ) : activeSlide.data.tipe === "gambar" ? (
-            <div className="relative w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
-              <img
-                src={activeSlide.data.url_media}
-                alt={activeSlide.data.judul}
-                className="max-h-full max-w-full object-contain"
+        <section className="lg:col-span-8 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
+          {/* Keep-Alive: semua slide YouTube tetap terpasang agar lanjut dari detik terakhir */}
+          {youtubeVideos.map((yt) => {
+            const isYtActive =
+              isActiveYouTube &&
+              activeSlide.kind === "media" &&
+              activeSlide.data.id === yt.id;
+            return (
+              <YouTubeSlidePlayer
+                key={yt.id}
+                mediaId={String(yt.id)}
+                url={yt.url_media}
+                judul={yt.judul}
+                isActive={isYtActive}
               />
-              <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3 py-1 rounded-lg text-sm font-medium text-[#FFF9D2]">
-                {activeSlide.data.judul}
-              </div>
+            );
+          })}
+
+          {/* Slide non-YouTube (Grafik, Gambar, Video MP4) */}
+          {!isActiveYouTube && (
+            <div className="relative z-10 w-full h-full">
+              {activeSlide.kind === "grafik" ? (
+                <KasChart transaksi={transaksi} />
+              ) : activeSlide.data.tipe === "gambar" ? (
+                <div className="relative w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
+                  <img
+                    src={activeSlide.data.url_media}
+                    alt={activeSlide.data.judul}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                  <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3 py-1 rounded-lg text-sm font-medium text-[#FFF9D2]">
+                    {activeSlide.data.judul}
+                  </div>
+                </div>
+              ) : (
+                <video
+                  src={activeSlide.data.url_media}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  className="w-full h-full object-contain bg-[#0B2545]/50"
+                />
+              )}
             </div>
-          ) : activeSlide.data.tipe === "youtube" ? (
-            <iframe
-              src={ubahKeYouTubeEmbed(activeSlide.data.url_media)}
-              title={activeSlide.data.judul}
-              className="w-full h-full border-0"
-              allow="autoplay; encrypted-media"
-              allowFullScreen
-            />
-          ) : (
-            <video
-              src={activeSlide.data.url_media}
-              autoPlay
-              muted
-              loop
-              playsInline
-              className="w-full h-full object-contain bg-[#0B2545]/50"
-            />
           )}
 
           {daftarSlide.length > 1 && (
-            <div className="absolute top-3 right-3 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30">
+            <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30">
               {daftarSlide.map((_, idx) => (
                 <button
                   key={idx}
@@ -477,9 +489,8 @@ export default function MasjidDisplayPage() {
         </div>
       </section>
 
-      {/* FOOTER (Gradasi #8CC0EB Menyatu ke Foto: Tanggal Kiri | Running Text | Jam Kanan) */}
+      {/* FOOTER */}
       <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-2">
-        {/* Kiri: Tanggal Masehi & Hijriah (Overlay Senada Lebih Tua) */}
         <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5 leading-tight">
           <div className="text-xs sm:text-sm lg:text-base font-bold text-[#0B2545] whitespace-nowrap">
             {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
@@ -492,14 +503,12 @@ export default function MasjidDisplayPage() {
           </div>
         </div>
 
-        {/* Tengah: Running Text */}
         <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-4 pb-2.5">
           <div className="animate-marquee text-base sm:text-lg lg:text-xl font-bold text-[#0B2545] whitespace-nowrap">
             {teksBerjalanGabungan}
           </div>
         </div>
 
-        {/* Kanan: Jam & Sholat Berikutnya (Overlay Senada Lebih Tua) */}
         <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5">
           <div className="text-xl sm:text-3xl lg:text-4xl font-mono font-extrabold text-[#0B2545] leading-none tracking-wide">
             {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
