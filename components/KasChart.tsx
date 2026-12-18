@@ -11,15 +11,13 @@ import {
   ChartOptions,
 } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
-import { ChevronUp, ChevronDown } from "lucide-react";
+import { ChevronUp, ChevronDown, Minus } from "lucide-react";
 import { TransaksiKas, formatRupiah } from "@/lib/supabase";
 
 ChartJS.register(ArcElement, DoughnutController, Tooltip, Legend);
 
 type TransaksiKasExtended = TransaksiKas & {
   kategori?: string | null;
-  uraian?: string | null;
-  keterangan?: string | null;
 };
 
 interface KategoriItem {
@@ -60,12 +58,17 @@ function mapNamaKategori(
   return cocok ? cocok.nama : "Lainnya";
 }
 
+interface MomInfo {
+  label: string;
+  direction: "up" | "down" | "flat";
+}
+
 interface RingkasanDonut {
   total: number;
   isEmpty: boolean;
   chartData: ChartData<"doughnut">;
   legendItems: { nama: string; warna: string; persen: number; nominal: number }[];
-  mom: { label: string; direction: "up" | "down" | "flat" };
+  mom: MomInfo;
 }
 
 function hitungRingkasanDonut(
@@ -96,8 +99,8 @@ function hitungRingkasanDonut(
       sums[kat] = (sums[kat] || 0) + nominal;
     }
 
-    if (currentYm && typeof t.tanggal === "string") {
-      const ym = t.tanggal.slice(0, 7);
+    if (currentYm && t.tanggal) {
+      const ym = String(t.tanggal).trim().slice(0, 7);
       if (ym === currentYm) totalBulanIni += nominal;
       else if (prevYm && ym === prevYm) totalBulanLalu += nominal;
     }
@@ -148,30 +151,48 @@ function hitungRingkasanDonut(
         ],
       };
 
-  let mom: { label: string; direction: "up" | "down" | "flat" } = {
-    label: "Menghitung...",
+  let mom: MomInfo = {
+    label: "Memuat data...",
     direction: "flat",
   };
 
   if (currentYm) {
     if (totalBulanLalu > 0) {
-      const pct = Math.round(
-        ((totalBulanIni - totalBulanLalu) / totalBulanLalu) * 100
-      );
-      if (pct > 0) {
-        mom = { label: String(pct) + "% dari bulan lalu", direction: "up" };
-      } else if (pct < 0) {
+      const rawPct = ((totalBulanIni - totalBulanLalu) / totalBulanLalu) * 100;
+      const absPct = Math.abs(rawPct);
+      const pctText =
+        absPct === 0
+          ? "0"
+          : absPct < 1
+          ? absPct.toFixed(1).replace(".", ",")
+          : String(Math.round(absPct));
+
+      if (rawPct > 0) {
         mom = {
-          label: String(Math.abs(pct)) + "% dari bulan lalu",
+          label: pctText + "% dari bulan lalu",
+          direction: "up",
+        };
+      } else if (rawPct < 0) {
+        mom = {
+          label: pctText + "% dari bulan lalu",
           direction: "down",
         };
       } else {
-        mom = { label: "0% dari bulan lalu", direction: "flat" };
+        mom = {
+          label: "0% dari bulan lalu",
+          direction: "flat",
+        };
       }
     } else if (totalBulanIni > 0) {
-      mom = { label: "Data baru bulan ini", direction: "flat" };
+      mom = {
+        label: "Data baru bulan ini",
+        direction: "flat",
+      };
     } else {
-      mom = { label: "Belum ada transaksi bln ini", direction: "flat" };
+      mom = {
+        label: "Belum ada transaksi bulan ini",
+        direction: "flat",
+      };
     }
   }
 
@@ -215,7 +236,8 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
   const buildOptions = (isEmpty: boolean): ChartOptions<"doughnut"> => {
     return {
       responsive: true,
-      maintainAspectRatio: false,
+      maintainAspectRatio: true,
+      aspectRatio: 1,
       cutout: "66%",
       animation: { duration: 600 },
       plugins: {
@@ -235,42 +257,42 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     };
   };
 
-  const renderBadge = (mom: RingkasanDonut["mom"]) => {
+  const renderBadge = (mom: MomInfo) => {
     const pillClass =
       mom.direction === "up"
-        ? "bg-[#D1FAE5]/95 text-[#047857]"
+        ? "bg-[#ECFDF5] border border-[#A7F3D0]/80 text-[#19876A]"
         : mom.direction === "down"
-        ? "bg-[#FFEDD5]/95 text-[#C2410C]"
-        : "bg-[#E2E8F0]/90 text-[#334E68]";
+        ? "bg-[#FFF7ED] border border-[#FED7AA]/90 text-[#D85F2A]"
+        : "bg-[#F1F5F9] border border-[#CBD5E1]/80 text-[#475569]";
 
     const iconWrapClass =
       mom.direction === "up"
-        ? "bg-[#059669] text-white"
+        ? "bg-[#249D7E] text-white"
         : mom.direction === "down"
-        ? "bg-[#EA580C] text-white"
+        ? "bg-[#F0723B] text-white"
         : "bg-[#64748B] text-white";
 
     return (
       <div
         className={
-          "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] xl:text-xs font-semibold " +
+          "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] xl:text-xs font-semibold whitespace-nowrap shadow-sm " +
           pillClass
         }
       >
-        {mom.direction !== "flat" && (
-          <span
-            className={
-              "inline-flex items-center justify-center w-3.5 h-3.5 rounded-full " +
-              iconWrapClass
-            }
-          >
-            {mom.direction === "up" ? (
-              <ChevronUp className="w-2.5 h-2.5 stroke-[3]" />
-            ) : (
-              <ChevronDown className="w-2.5 h-2.5 stroke-[3]" />
-            )}
-          </span>
-        )}
+        <span
+          className={
+            "inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 " +
+            iconWrapClass
+          }
+        >
+          {mom.direction === "up" ? (
+            <ChevronUp className="w-3 h-3 stroke-[3]" />
+          ) : mom.direction === "down" ? (
+            <ChevronDown className="w-3 h-3 stroke-[3]" />
+          ) : (
+            <Minus className="w-2.5 h-2.5 stroke-[3]" />
+          )}
+        </span>
         <span>{mom.label}</span>
       </div>
     );
@@ -292,7 +314,7 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
 
       <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3 lg:gap-4 min-h-0">
         {/* KARTU PIE CHART PEMASUKAN */}
-        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-2xl p-3 lg:p-4 shadow-md flex flex-col min-h-0">
+        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-2xl p-3 lg:p-4 shadow-md flex flex-col min-h-0 overflow-hidden">
           <h3
             className="shrink-0 text-base lg:text-lg xl:text-xl font-bold text-[#0B2545]"
             style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
@@ -300,8 +322,8 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
             Pemasukan
           </h3>
 
-          <div className="relative flex-1 min-h-[10rem] flex items-center justify-center my-1">
-            <div className="relative w-full h-full max-w-[15rem] xl:max-w-[18rem] max-h-[15rem] xl:max-h-[18rem]">
+          <div className="relative flex-1 min-h-[7.5rem] flex items-center justify-center my-1">
+            <div className="relative w-full h-full max-w-[14rem] xl:max-w-[17rem] max-h-[14rem] xl:max-h-[17rem] flex items-center justify-center">
               <Doughnut
                 data={masuk.chartData}
                 options={buildOptions(masuk.isEmpty)}
@@ -345,7 +367,7 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
         </div>
 
         {/* KARTU PIE CHART PENGELUARAN */}
-        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-2xl p-3 lg:p-4 shadow-md flex flex-col min-h-0">
+        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-2xl p-3 lg:p-4 shadow-md flex flex-col min-h-0 overflow-hidden">
           <h3
             className="shrink-0 text-base lg:text-lg xl:text-xl font-bold text-[#0B2545]"
             style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
@@ -353,8 +375,8 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
             Pengeluaran
           </h3>
 
-          <div className="relative flex-1 min-h-[10rem] flex items-center justify-center my-1">
-            <div className="relative w-full h-full max-w-[15rem] xl:max-w-[18rem] max-h-[15rem] xl:max-h-[18rem]">
+          <div className="relative flex-1 min-h-[7.5rem] flex items-center justify-center my-1">
+            <div className="relative w-full h-full max-w-[14rem] xl:max-w-[17rem] max-h-[14rem] xl:max-h-[17rem] flex items-center justify-center">
               <Doughnut
                 data={keluar.chartData}
                 options={buildOptions(keluar.isEmpty)}
