@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useRef, useCallback } from "react";
 
 interface YTPlayerInstance {
   playVideo: () => void;
@@ -34,9 +34,6 @@ interface YTWindow extends Window {
   YT?: YTNamespace;
   onYouTubeIframeAPIReady?: () => void;
 }
-
-const REVEAL_AFTER_PLAY_MS = 4000;
-const SAFETY_REVEAL_MS = 7000;
 
 let ytApiPromise: Promise<YTNamespace> | null = null;
 
@@ -99,24 +96,7 @@ export default function YouTubeSlidePlayer({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const playerReadyRef = useRef(false);
-  const isActiveRef = useRef(isActive);
   const shouldPlayRef = useRef(isActive || isPreWarm);
-  const isCleanReadyRef = useRef(false);
-  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const [isCleanReady, setIsCleanReady] = useState(false);
-  const [thumbError, setThumbError] = useState(false);
-
-  useEffect(() => {
-    setThumbError(false);
-  }, [videoId]);
-
-  const clearRevealTimer = useCallback(() => {
-    if (revealTimerRef.current) {
-      clearTimeout(revealTimerRef.current);
-      revealTimerRef.current = null;
-    }
-  }, []);
 
   const writeStoredTime = useCallback(
     (seconds: number) => {
@@ -142,17 +122,6 @@ export default function YouTubeSlidePlayer({
       // abaikan error sementara saat transisi iframe
     }
   }, [writeStoredTime]);
-
-  const startCleanRevealTimer = useCallback(() => {
-    if (isCleanReadyRef.current || revealTimerRef.current) return;
-    revealTimerRef.current = setTimeout(() => {
-      revealTimerRef.current = null;
-      if (shouldPlayRef.current) {
-        isCleanReadyRef.current = true;
-        setIsCleanReady(true);
-      }
-    }, REVEAL_AFTER_PLAY_MS);
-  }, []);
 
   useEffect(() => {
     if (!videoId || !containerRef.current) return;
@@ -217,31 +186,18 @@ export default function YouTubeSlidePlayer({
             },
             onStateChange: (event) => {
               if (cancelled) return;
-              if (event.data === 1) {
-                if (shouldPlayRef.current) {
-                  startCleanRevealTimer();
-                } else {
-                  try {
-                    event.target.pauseVideo();
-                  } catch {
-                    // abaikan
-                  }
+              if (event.data === 1 && !shouldPlayRef.current) {
+                try {
+                  event.target.pauseVideo();
+                } catch {
+                  // abaikan
                 }
-              }
-              if (event.data === 3 && !isCleanReadyRef.current) {
-                clearRevealTimer();
               }
               if (event.data === 2) {
                 saveCurrentTime();
-                clearRevealTimer();
-                isCleanReadyRef.current = false;
-                setIsCleanReady(false);
               }
               if (event.data === 0) {
                 writeStoredTime(0);
-                clearRevealTimer();
-                isCleanReadyRef.current = false;
-                setIsCleanReady(false);
                 try {
                   event.target.seekTo(0, true);
                   if (shouldPlayRef.current) {
@@ -263,10 +219,8 @@ export default function YouTubeSlidePlayer({
 
     return () => {
       cancelled = true;
-      clearRevealTimer();
       saveCurrentTime();
       playerReadyRef.current = false;
-      isCleanReadyRef.current = false;
       if (playerRef.current) {
         try {
           playerRef.current.destroy();
@@ -277,25 +231,14 @@ export default function YouTubeSlidePlayer({
       }
       hostDiv.innerHTML = "";
     };
-  }, [
-    videoId,
-    storageKey,
-    saveCurrentTime,
-    writeStoredTime,
-    clearRevealTimer,
-    startCleanRevealTimer,
-  ]);
+  }, [videoId, storageKey, saveCurrentTime, writeStoredTime]);
 
   useEffect(() => {
     const shouldPlay = isActive || isPreWarm;
-    isActiveRef.current = isActive;
     shouldPlayRef.current = shouldPlay;
     const player = playerRef.current;
 
     if (!shouldPlay) {
-      clearRevealTimer();
-      isCleanReadyRef.current = false;
-      setIsCleanReady(false);
       if (player && playerReadyRef.current) {
         saveCurrentTime();
         try {
@@ -316,35 +259,12 @@ export default function YouTubeSlidePlayer({
             : -1;
         if (state !== 1 && state !== 3) {
           player.playVideo();
-        } else if (
-          state === 1 &&
-          !isCleanReadyRef.current &&
-          !revealTimerRef.current
-        ) {
-          startCleanRevealTimer();
         }
       } catch {
         // abaikan
       }
     }
-  }, [
-    isActive,
-    isPreWarm,
-    saveCurrentTime,
-    clearRevealTimer,
-    startCleanRevealTimer,
-  ]);
-
-  useEffect(() => {
-    if (!isActive || isCleanReady) return;
-    const safety = setTimeout(() => {
-      if (isActiveRef.current) {
-        isCleanReadyRef.current = true;
-        setIsCleanReady(true);
-      }
-    }, SAFETY_REVEAL_MS);
-    return () => clearTimeout(safety);
-  }, [isActive, isCleanReady]);
+  }, [isActive, isPreWarm, saveCurrentTime]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -359,22 +279,11 @@ export default function YouTubeSlidePlayer({
     (isActive ? "opacity-100 z-20" : "opacity-0 z-0");
 
   const wrapperClass =
-    "absolute inset-0 w-full h-full overflow-hidden bg-[#0B2545] pointer-events-none transition-opacity duration-300 " +
+    "absolute inset-0 w-full h-full overflow-hidden bg-[#0B2545] pointer-events-none " +
     (isActive ? "opacity-100 z-20" : "opacity-0 z-0");
 
   const playerFrameClass =
-    "w-full h-full pointer-events-none transition-opacity duration-500 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none " +
-    (isCleanReady ? "opacity-100" : "opacity-0");
-
-  const coverClass =
-    "absolute inset-0 pointer-events-none transition-opacity duration-500 overflow-hidden " +
-    (isActive && !isCleanReady ? "opacity-100" : "opacity-0");
-
-  const thumbUrl = videoId
-    ? thumbError
-      ? "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg"
-      : "https://i.ytimg.com/vi/" + videoId + "/maxresdefault.jpg"
-    : "";
+    "w-full h-full pointer-events-none [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none";
 
   return !videoId ? (
     <div aria-hidden={!isActive} className={fallbackClass}>
@@ -388,19 +297,6 @@ export default function YouTubeSlidePlayer({
   ) : (
     <div aria-hidden={!isActive} className={wrapperClass}>
       <div ref={containerRef} className={playerFrameClass} />
-      <div className={coverClass}>
-        <img
-          src={thumbUrl}
-          alt={judul}
-          onError={() => setThumbError(true)}
-          className="w-full h-full object-cover brightness-75 scale-105 blur-[2px]"
-        />
-        <div className="absolute inset-0 bg-[#0B2545]/45 flex items-end justify-start p-5">
-          <p className="text-sm lg:text-base font-medium text-[#F0EFE0] drop-shadow">
-            Melanjutkan {judul}...
-          </p>
-        </div>
-      </div>
     </div>
   );
 }
