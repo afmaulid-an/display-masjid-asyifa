@@ -94,7 +94,7 @@ export default function YouTubeSlidePlayer({
   isPreWarm,
 }: YouTubeSlidePlayerProps) {
   const videoId = extractYouTubeId(url);
-  const storageKey = videoId ? `yt_pos_${mediaId}_${videoId}` : "";
+  const storageKey = videoId ? "yt_pos_" + mediaId + "_" + videoId : "";
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
@@ -154,7 +154,6 @@ export default function YouTubeSlidePlayer({
     }, REVEAL_AFTER_PLAY_MS);
   }, []);
 
-  // Inisialisasi YouTube IFrame API sekali per video (keep-alive)
   useEffect(() => {
     if (!videoId || !containerRef.current) return;
 
@@ -218,7 +217,6 @@ export default function YouTubeSlidePlayer({
             },
             onStateChange: (event) => {
               if (cancelled) return;
-              // 1 = PLAYING
               if (event.data === 1) {
                 if (shouldPlayRef.current) {
                   startCleanRevealTimer();
@@ -230,18 +228,15 @@ export default function YouTubeSlidePlayer({
                   }
                 }
               }
-              // 3 = BUFFERING (tunda reveal jika masih belum bersih)
               if (event.data === 3 && !isCleanReadyRef.current) {
                 clearRevealTimer();
               }
-              // 2 = PAUSED
               if (event.data === 2) {
                 saveCurrentTime();
                 clearRevealTimer();
                 isCleanReadyRef.current = false;
                 setIsCleanReady(false);
               }
-              // 0 = ENDED -> ulang dari awal tanpa mode playlist
               if (event.data === 0) {
                 writeStoredTime(0);
                 clearRevealTimer();
@@ -291,7 +286,6 @@ export default function YouTubeSlidePlayer({
     startCleanRevealTimer,
   ]);
 
-  // Kendali play/pause saat aktif atau pre-warm
   useEffect(() => {
     const shouldPlay = isActive || isPreWarm;
     isActiveRef.current = isActive;
@@ -341,7 +335,6 @@ export default function YouTubeSlidePlayer({
     startCleanRevealTimer,
   ]);
 
-  // Pengaman jika event PLAYING tertunda di browser tertentu
   useEffect(() => {
     if (!isActive || isCleanReady) return;
     const safety = setTimeout(() => {
@@ -353,7 +346,6 @@ export default function YouTubeSlidePlayer({
     return () => clearTimeout(safety);
   }, [isActive, isCleanReady]);
 
-  // Simpan posisi putar berkala setiap 2 detik saat aktif
   useEffect(() => {
     if (!isActive) return;
     const timer = setInterval(() => {
@@ -362,49 +354,41 @@ export default function YouTubeSlidePlayer({
     return () => clearInterval(timer);
   }, [isActive, saveCurrentTime]);
 
-  if (!videoId) {
-    return (
-      <div
-        aria-hidden={!isActive}
-        className={`absolute inset-0 w-full h-full bg-black pointer-events-none ${
-          isActive ? "opacity-100 z-20" : "opacity-0 z-0"
-        }`}
-      >
-        <iframe
-          src={url}
-          title={judul}
-          className="w-full h-full border-0 pointer-events-none"
-          allow="autoplay; encrypted-media"
-        />
-      </div>
-    );
-  }
+  const fallbackClass =
+    "absolute inset-0 w-full h-full bg-black pointer-events-none " +
+    (isActive ? "opacity-100 z-20" : "opacity-0 z-0");
 
-  const thumbUrl = thumbError
-    ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
-    : `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+  const wrapperClass =
+    "absolute inset-0 w-full h-full overflow-hidden bg-[#0B2545] pointer-events-none transition-opacity duration-300 " +
+    (isActive ? "opacity-100 z-20" : "opacity-0 z-0");
 
-  return (
-    <div
-      aria-hidden={!isActive}
-      className={`absolute inset-0 w-full h-full overflow-hidden bg-[#0B2545] pointer-events-none transition-opacity duration-300 ${
-        isActive ? "opacity-100 z-20" : "opacity-0 z-0"
-      }`}
-    >
-      {/* Pemutar YouTube tetap terpasang di balik layar */}
-      <div
-        ref={containerRef}
-        className={`w-full h-full pointer-events-none transition-opacity duration-500 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none ${
-          isCleanReady ? "opacity-100" : "opacity-0"
-        }`}
+  const playerFrameClass =
+    "w-full h-full pointer-events-none transition-opacity duration-500 [&_iframe]:w-full [&_iframe]:h-full [&_iframe]:border-0 [&_iframe]:pointer-events-none " +
+    (isCleanReady ? "opacity-100" : "opacity-0");
+
+  const coverClass =
+    "absolute inset-0 pointer-events-none transition-opacity duration-500 overflow-hidden " +
+    (isActive && !isCleanReady ? "opacity-100" : "opacity-0");
+
+  const thumbUrl = videoId
+    ? thumbError
+      ? "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg"
+      : "https://i.ytimg.com/vi/" + videoId + "/maxresdefault.jpg"
+    : "";
+
+  return !videoId ? (
+    <div aria-hidden={!isActive} className={fallbackClass}>
+      <iframe
+        src={url}
+        title={judul}
+        className="w-full h-full border-0 pointer-events-none"
+        allow="autoplay; encrypted-media"
       />
-
-      {/* Penutup sampul bersih saat pindah manual / menunggu overlay YouTube hilang */}
-      <div
-        className={`absolute inset-0 pointer-events-none transition-opacity duration-500 overflow-hidden ${
-          isActive && !isCleanReady ? "opacity-100" : "opacity-0"
-        }`}
-      >
+    </div>
+  ) : (
+    <div aria-hidden={!isActive} className={wrapperClass}>
+      <div ref={containerRef} className={playerFrameClass} />
+      <div className={coverClass}>
         <img
           src={thumbUrl}
           alt={judul}
@@ -413,4 +397,10 @@ export default function YouTubeSlidePlayer({
         />
         <div className="absolute inset-0 bg-[#0B2545]/45 flex items-end justify-start p-5">
           <p className="text-sm lg:text-base font-medium text-[#F0EFE0] drop-shadow">
-            Melanjutkan
+            Melanjutkan {judul}...
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
