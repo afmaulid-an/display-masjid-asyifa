@@ -48,7 +48,8 @@ export interface TransaksiKas {
   id: string;
   tanggal: string;
   jenis: "pemasukan" | "debet";
-  kategori: string;
+  uraian?: string | null;
+  kategori?: string | null;
   nominal: number;
   keterangan: string | null;
   created_at: string;
@@ -61,3 +62,16 @@ export function formatRupiah(angka: number): string {
     maximumFractionDigits: 0,
   }).format(angka);
 }
+
+export const KATEGORI_PEMASUKAN = [
+  "Kotak Infak",
+  "Infak Online",
+  "Sewa Hall",
+  "Donatur",
+] as const;
+
+export const KATEGORI_PENGELUARAN = [
+  "Kegiatan Masjid",
+  "Operasional",
+  "Sosial & Dakwah",
+] as const;
