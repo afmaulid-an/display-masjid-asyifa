@@ -451,3 +451,105 @@ export default function MasjidDisplayPage() {
               className="text-sm lg:text-base uppercase tracking-wider font-bold text-[#0B2545] flex items-center gap-2 mb-3"
               style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
             >
+              <Megaphone className="w-4 h-4 text-[#B45309]" /> Informasi & Pengumuman
+            </h2>
+            <div className="flex-1 space-y-3 overflow-y-auto pr-1">
+              {pengumuman.length === 0 ? (
+                <p className="text-sm text-[#334E68] font-medium">
+                  Belum ada pengumuman aktif.
+                </p>
+              ) : (
+                pengumuman.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-white/60 border-l-4 border-[#1B5E94] rounded-r-xl p-3 shadow-sm"
+                  >
+                    <h3
+                      className="font-bold text-[#0B2545] text-base leading-snug"
+                      style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+                    >
+                      {item.judul}
+                    </h3>
+                    <p className="text-xs lg:text-sm text-[#1E3A5F] mt-1 whitespace-pre-line">
+                      {item.isi}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      {/* BAR JADWAL SHOLAT */}
+      <section className="relative z-10 px-4 pb-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {[
+            { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
+            { nama: "Syuruq", waktu: jadwal?.syuruq || "--:--" },
+            { nama: "Dzuhur", waktu: jadwal?.dzuhur || "--:--" },
+            { nama: "Ashar", waktu: jadwal?.ashar || "--:--" },
+            { nama: "Maghrib", waktu: jadwal?.maghrib || "--:--" },
+            { nama: "Isya", waktu: jadwal?.isya || "--:--" },
+          ].map((item) => {
+            const isNext = sholatBerikutnya.nama === item.nama;
+            return (
+              <div
+                key={item.nama}
+                className={`rounded-xl px-4 py-2 text-center border backdrop-blur-md transition shadow-lg ${
+                  isNext
+                    ? "bg-[#1B5E94]/90 border-[#FFF9D2] text-white"
+                    : "bg-[#FFEBCC]/70 border-[#8CC0EB]/80 text-[#0B2545]"
+                }`}
+              >
+                <div
+                  className={`text-xs uppercase tracking-wider font-bold ${
+                    isNext ? "text-[#FFF9D2]" : "text-[#334E68]"
+                  }`}
+                >
+                  {item.nama}
+                </div>
+                <div className="text-2xl lg:text-3xl font-mono font-extrabold mt-0.5">
+                  {item.waktu}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-2">
+        <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5 leading-tight">
+          <div className="text-xs sm:text-sm lg:text-base font-bold text-[#0B2545] whitespace-nowrap">
+            {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
+          </div>
+          <div
+            className="text-xs sm:text-sm lg:text-base font-semibold text-[#103766] whitespace-nowrap mt-0.5"
+            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+          >
+            {bersihkanHijriah(jadwal?.hijriah)}
+          </div>
+        </div>
+
+        <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-4 pb-2.5">
+          <div className="animate-marquee text-base sm:text-lg lg:text-xl font-bold text-[#0B2545] whitespace-nowrap">
+            {teksBerjalanGabungan}
+          </div>
+        </div>
+
+        <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-4 pb-2.5">
+          <div className="text-xl sm:text-3xl lg:text-4xl font-mono font-extrabold text-[#0B2545] leading-none tracking-wide">
+            {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
+          </div>
+          <div className="text-[0.65rem] lg:text-xs uppercase tracking-wider text-[#103766] mt-1 font-bold whitespace-nowrap">
+            Berikutnya:{" "}
+            <span className="text-[#0B2545] font-extrabold">
+              {sholatBerikutnya.nama} ({sholatBerikutnya.waktu})
+            </span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
