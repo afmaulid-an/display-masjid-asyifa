@@ -145,7 +145,7 @@ function hitungRingkasanDonut(
           {
             data: activeSlices.map((s) => s.nominal),
             backgroundColor: activeSlices.map((s) => s.warna),
-            borderColor: "rgba(255, 255, 255, 0.92)",
+            borderColor: "rgba(255, 255, 255, 0.95)",
             borderWidth: 2,
           },
         ],
@@ -275,22 +275,22 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     return (
       <div
         className={
-          "inline-flex items-center gap-1 2xl:gap-1.5 px-2 py-0.5 2xl:px-3 2xl:py-1 rounded-full text-[9px] xl:text-[10px] 2xl:text-xs font-semibold whitespace-nowrap shadow-sm " +
+          "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-sm " +
           pillClass
         }
       >
         <span
           className={
-            "inline-flex items-center justify-center w-3 h-3 2xl:w-4 2xl:h-4 rounded-full shrink-0 " +
+            "inline-flex items-center justify-center w-4 h-4 rounded-full shrink-0 " +
             iconWrapClass
           }
         >
           {mom.direction === "up" ? (
-            <ChevronUp className="w-2.5 h-2.5 2xl:w-3 2xl:h-3 stroke-[3]" />
+            <ChevronUp className="w-3 h-3 stroke-[3]" />
           ) : mom.direction === "down" ? (
-            <ChevronDown className="w-2.5 h-2.5 2xl:w-3 2xl:h-3 stroke-[3]" />
+            <ChevronDown className="w-3 h-3 stroke-[3]" />
           ) : (
-            <Minus className="w-2 h-2 2xl:w-2.5 2xl:h-2.5 stroke-[3]" />
+            <Minus className="w-2.5 h-2.5 stroke-[3]" />
           )}
         </span>
         <span>{mom.label}</span>
@@ -298,126 +298,85 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     );
   };
 
+  const renderCard = (judul: string, labelTotal: string, data: RingkasanDonut) => (
+    <div className="bg-white/90 border border-[#8CC0EB]/75 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-sm flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#0B2545]/10">
+        <h3
+          className="text-base sm:text-lg font-bold text-[#0B2545] leading-tight"
+          style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+        >
+          {judul}
+        </h3>
+        <span className="text-[11px] font-bold text-[#334E68] uppercase tracking-wider">
+          Rincian Kategori
+        </span>
+      </div>
+
+      <div className="relative mx-auto w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 flex items-center justify-center">
+        <Doughnut data={data.chartData} options={buildOptions(data.isEmpty)} />
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+          <span className="text-[11px] sm:text-xs font-semibold text-[#334E68] leading-tight">
+            {labelTotal}
+          </span>
+          <span className="text-[11px] sm:text-sm font-extrabold text-[#0B2545] leading-tight mt-0.5 tabular-nums tracking-tight whitespace-nowrap">
+            {formatRupiah(data.total)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex justify-center">{renderBadge(data.mom)}</div>
+
+      <div className="space-y-2 pt-3 border-t border-[#0B2545]/10">
+        {data.legendItems.map((item) => (
+          <div
+            key={item.nama}
+            className="flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm"
+          >
+            <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+              <span
+                className="w-3 h-3 rounded-full shrink-0 mt-0.5 sm:mt-0"
+                style={{ backgroundColor: item.warna }}
+              />
+              <div className="min-w-0">
+                <div className="text-[#1E3A5F] font-semibold truncate">
+                  {item.nama}
+                </div>
+                <div className="sm:hidden text-[11px] font-medium text-[#334E68] tabular-nums">
+                  {formatRupiah(item.nominal)}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="hidden sm:inline text-xs font-semibold text-[#334E68] tabular-nums">
+                {formatRupiah(item.nominal)}
+              </span>
+              <span className="font-extrabold text-[#0B2545] tabular-nums min-w-[2.5rem] text-right">
+                {item.persen}%
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="h-full w-full flex flex-col bg-[#FFEBCC]/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-xl p-2.5 xl:p-3 2xl:p-4 gap-1.5 xl:gap-2 2xl:gap-2.5 overflow-hidden">
-      <div className="shrink-0 flex items-center justify-between px-0.5">
+    <div className="w-full bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl sm:rounded-3xl shadow-md p-4 sm:p-6 space-y-4 sm:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
         <h2
-          className="text-sm xl:text-base 2xl:text-[1.35rem] font-bold text-[#0B2545] leading-tight"
+          className="text-base sm:text-lg lg:text-xl font-bold text-[#0B2545] leading-tight"
           style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
         >
           Laporan Keuangan Masjid
         </h2>
-        <span className="text-[10px] xl:text-[11px] 2xl:text-xs font-bold text-[#1B5E94] uppercase tracking-wider whitespace-nowrap">
+        <span className="text-[11px] sm:text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
           Pemasukan &amp; Pengeluaran
         </span>
       </div>
 
-      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2 xl:gap-2.5 2xl:gap-3 min-h-0">
-        {/* KARTU PIE CHART PEMASUKAN */}
-        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-xl 2xl:rounded-2xl p-2 xl:p-2.5 2xl:p-3.5 shadow-md flex flex-col min-h-0 overflow-hidden">
-          <h3
-            className="shrink-0 text-xs xl:text-sm 2xl:text-[1.15rem] font-bold text-[#0B2545] leading-tight"
-            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-          >
-            Pemasukan
-          </h3>
-
-          <div className="relative flex-1 min-h-[6rem] flex items-center justify-center my-0.5 2xl:my-1">
-            <div className="relative h-full max-w-full max-h-[8.5rem] xl:max-h-[10rem] 2xl:max-h-[12.5rem] aspect-square flex items-center justify-center">
-              <Doughnut
-                data={masuk.chartData}
-                options={buildOptions(masuk.isEmpty)}
-              />
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-2 text-center">
-                <span className="text-[8px] xl:text-[10px] 2xl:text-xs font-semibold text-[#334E68] leading-tight">
-                  Total Pemasukan
-                </span>
-                <span className="text-[9px] xl:text-[10px] 2xl:text-[0.92rem] font-extrabold text-[#0B2545] leading-tight mt-0.5 tabular-nums tracking-tight whitespace-nowrap">
-                  {formatRupiah(masuk.total)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="shrink-0 flex justify-center my-1 2xl:my-1.5">
-            {renderBadge(masuk.mom)}
-          </div>
-
-          <div className="shrink-0 space-y-0.5 2xl:space-y-1 pt-1.5 2xl:pt-2 border-t border-[#0B2545]/10">
-            {masuk.legendItems.map((item) => (
-              <div
-                key={item.nama}
-                className="flex items-center justify-between text-[10px] xl:text-[11px] 2xl:text-[0.92rem] leading-tight"
-              >
-                <div className="flex items-center gap-1.5 2xl:gap-2 min-w-0">
-                  <span
-                    className="w-2 h-2 2xl:w-2.5 2xl:h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: item.warna }}
-                  />
-                  <span className="text-[#1E3A5F] font-semibold truncate">
-                    {item.nama}
-                  </span>
-                </div>
-                <span className="font-extrabold text-[#0B2545] tabular-nums ml-1.5">
-                  {item.persen}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* KARTU PIE CHART PENGELUARAN */}
-        <div className="bg-white/75 backdrop-blur-sm border border-[#8CC0EB]/80 rounded-xl 2xl:rounded-2xl p-2 xl:p-2.5 2xl:p-3.5 shadow-md flex flex-col min-h-0 overflow-hidden">
-          <h3
-            className="shrink-0 text-xs xl:text-sm 2xl:text-[1.15rem] font-bold text-[#0B2545] leading-tight"
-            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-          >
-            Pengeluaran
-          </h3>
-
-          <div className="relative flex-1 min-h-[6rem] flex items-center justify-center my-0.5 2xl:my-1">
-            <div className="relative h-full max-w-full max-h-[8.5rem] xl:max-h-[10rem] 2xl:max-h-[12.5rem] aspect-square flex items-center justify-center">
-              <Doughnut
-                data={keluar.chartData}
-                options={buildOptions(keluar.isEmpty)}
-              />
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-2 text-center">
-                <span className="text-[8px] xl:text-[10px] 2xl:text-xs font-semibold text-[#334E68] leading-tight">
-                  Total Pengeluaran
-                </span>
-                <span className="text-[9px] xl:text-[10px] 2xl:text-[0.92rem] font-extrabold text-[#0B2545] leading-tight mt-0.5 tabular-nums tracking-tight whitespace-nowrap">
-                  {formatRupiah(keluar.total)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="shrink-0 flex justify-center my-1 2xl:my-1.5">
-            {renderBadge(keluar.mom)}
-          </div>
-
-          <div className="shrink-0 space-y-0.5 2xl:space-y-1 pt-1.5 2xl:pt-2 border-t border-[#0B2545]/10">
-            {keluar.legendItems.map((item) => (
-              <div
-                key={item.nama}
-                className="flex items-center justify-between text-[10px] xl:text-[11px] 2xl:text-[0.92rem] leading-tight"
-              >
-                <div className="flex items-center gap-1.5 2xl:gap-2 min-w-0">
-                  <span
-                    className="w-2 h-2 2xl:w-2.5 2xl:h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: item.warna }}
-                  />
-                  <span className="text-[#1E3A5F] font-semibold truncate">
-                    {item.nama}
-                  </span>
-                </div>
-                <span className="font-extrabold text-[#0B2545] tabular-nums ml-1.5">
-                  {item.persen}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        {renderCard("Pemasukan", "Total Pemasukan", masuk)}
+        {renderCard("Pengeluaran", "Total Pengeluaran", keluar)}
       </div>
     </div>
   );
