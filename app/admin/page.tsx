@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   supabase,
   PengaturanMasjid,
@@ -19,13 +19,33 @@ import {
   LogOut,
   Upload,
   CheckCircle2,
+  AlertCircle,
   Tv,
+  Settings,
+  Wallet,
+  Image as ImageIcon,
+  ScrollText,
+  MapPin,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  Landmark,
+  PlayCircle,
+  ExternalLink,
+  Save,
+  Lock,
+  Mail,
 } from "lucide-react";
 
 type TransaksiKasRow = TransaksiKas & {
   uraian?: string | null;
   keterangan?: string | null;
 };
+
+type NotifState = {
+  teks: string;
+  tipe: "sukses" | "error";
+} | null;
 
 async function kompresGambar(file: File): Promise<Blob> {
   return new Promise((resolve) => {
@@ -51,14 +71,56 @@ function formatTanggalLokal(date: Date): string {
   return tahun + "-" + bulan + "-" + hari;
 }
 
+function extractYouTubeId(url: string): string | null {
+  const regExp =
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+  const match = url.match(regExp);
+  return match ? match[1] : null;
+}
+
+function getKategoriBadgeClass(kategori: string): string {
+  const k = kategori.trim().toLowerCase();
+  if (k === "kotak infak" || k === "kegiatan masjid") {
+    return "bg-[#1D567D]/15 text-[#1D567D] border border-[#1D567D]/25";
+  }
+  if (k === "infak online" || k === "sosial & dakwah") {
+    return "bg-[#4082BA]/15 text-[#1B5E94] border border-[#4082BA]/25";
+  }
+  if (k === "sewa hall") {
+    return "bg-[#7EB4E0]/25 text-[#1D567D] border border-[#7EB4E0]/45";
+  }
+  if (k === "donatur") {
+    return "bg-[#B2CFE8]/40 text-[#0B2545] border border-[#8CC0EB]/60";
+  }
+  if (k === "operasional") {
+    return "bg-[#3A886D]/15 text-[#27634E] border border-[#3A886D]/30";
+  }
+  return "bg-slate-200/80 text-[#334E68] border border-slate-300";
+}
+
+function getLabelTipeMedia(tipe: string): string {
+  if (tipe === "youtube") return "YouTube";
+  if (tipe === "video_mp4") return "Video MP4";
+  return "Poster Gambar";
+}
+
+const INPUT_CLASS =
+  "w-full bg-white/90 border border-[#8CC0EB]/80 rounded-xl px-3.5 py-2.5 text-sm text-[#0B2545] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#4688BD]/40 focus:border-[#4688BD] transition";
+
+const LABEL_CLASS =
+  "text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide";
+
 export default function AdminMasjidPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [authError, setAuthError] = useState("");
-  const [notif, setNotif] = useState("");
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [notif, setNotif] = useState<NotifState>(null);
+  const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [tab, setTab] = useState<"pengaturan" | "running" | "media" | "kas">(
+  const [tab, setTab] = useState<"pengaturan" | "kas" | "media" | "running">(
     "pengaturan"
   );
 
@@ -79,12 +141,15 @@ export default function AdminMasjidPage() {
 
   const [keywordKota, setKeywordKota] = useState("Lamongan");
   const [hasilKota, setHasilKota] = useState<LokasiKHGT[]>([]);
+  const [mencariKota, setMencariKota] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const [runningList, setRunningList] = useState<RunningText[]>([]);
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
   const [kasList, setKasList] = useState<TransaksiKas[]>([]);
 
   const [teksRun, setTeksRun] = useState("");
+  const [savingRun, setSavingRun] = useState(false);
 
   const [judulMedia, setJudulMedia] = useState("");
   const [tipeMedia, setTipeMedia] = useState<"gambar" | "youtube">("gambar");
@@ -97,14 +162,37 @@ export default function AdminMasjidPage() {
   const [kategoriKas, setKategoriKas] = useState<string>(KATEGORI_PEMASUKAN[0]);
   const [nominalKas, setNominalKas] = useState("");
   const [ketKas, setKetKas] = useState("");
+  const [savingKas, setSavingKas] = useState(false);
 
   const opsiKategori: readonly string[] =
     jenisKas === "pemasukan" ? KATEGORI_PEMASUKAN : KATEGORI_PENGELUARAN;
 
-  const tampilkanNotif = (pesan: string) => {
-    setNotif(pesan);
-    setTimeout(() => setNotif(""), 3500);
+  const ringkasanKas = useMemo(() => {
+    let totalMasuk = 0;
+    let totalKeluar = 0;
+    kasList.forEach((t) => {
+      const nom = Number(t.nominal) || 0;
+      if (t.jenis === "pemasukan") totalMasuk += nom;
+      else totalKeluar += nom;
+    });
+    return {
+      totalMasuk,
+      totalKeluar,
+      saldoAkhir: totalMasuk - totalKeluar,
+    };
+  }, [kasList]);
+
+  const tampilkanNotif = (teks: string, tipe: "sukses" | "error" = "sukses") => {
+    if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+    setNotif({ teks, tipe });
+    notifTimerRef.current = setTimeout(() => setNotif(null), 3800);
   };
+
+  useEffect(() => {
+    return () => {
+      if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
+    };
+  }, []);
 
   const fetchSemua = useCallback(async () => {
     const [resSet, resRun, resMed, resKas] = await Promise.all([
@@ -141,15 +229,20 @@ export default function AdminMasjidPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError("");
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: emailInput,
-      password: passwordInput,
-    });
-    if (error) {
-      setAuthError("Email atau kata sandi salah.");
-    } else if (data.user?.email) {
-      setUserEmail(data.user.email);
-      fetchSemua();
+    setLoggingIn(true);
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: emailInput,
+        password: passwordInput,
+      });
+      if (error) {
+        setAuthError("Email atau kata sandi salah.");
+      } else if (data.user?.email) {
+        setUserEmail(data.user.email);
+        fetchSemua();
+      }
+    } finally {
+      setLoggingIn(false);
     }
   };
 
@@ -160,34 +253,68 @@ export default function AdminMasjidPage() {
 
   const handleCariKota = async () => {
     if (!keywordKota.trim()) return;
-    const res = await cariLokasiKHGT(keywordKota);
-    setHasilKota(res);
+    setMencariKota(true);
+    try {
+      const res = await cariLokasiKHGT(keywordKota);
+      setHasilKota(res);
+      if (res.length === 0) {
+        tampilkanNotif("Lokasi tidak ditemukan. Coba kata kunci lain.", "error");
+      }
+    } finally {
+      setMencariKota(false);
+    }
   };
 
   const simpanPengaturan = async (e: React.FormEvent) => {
     e.preventDefault();
-    await supabase.from("pengaturan_masjid").upsert(settings);
-    tampilkanNotif("Pengaturan Masjid Asyifa & jadwal KHGT berhasil disimpan!");
+    setSavingSettings(true);
+    try {
+      const { error } = await supabase
+        .from("pengaturan_masjid")
+        .upsert(settings);
+      if (error) {
+        tampilkanNotif("Gagal menyimpan pengaturan: " + error.message, "error");
+      } else {
+        tampilkanNotif(
+          "Pengaturan Masjid Asy-Syifa' & jadwal KHGT berhasil disimpan."
+        );
+      }
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   const tambahRunning = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teksRun) return;
-    await supabase
-      .from("running_text")
-      .insert({ teks: teksRun, urutan: runningList.length + 1 });
-    setTeksRun("");
-    fetchSemua();
-    tampilkanNotif("Running text ditambahkan.");
+    if (!teksRun.trim()) return;
+    setSavingRun(true);
+    try {
+      const { error } = await supabase
+        .from("running_text")
+        .insert({ teks: teksRun.trim(), urutan: runningList.length + 1 });
+      if (error) {
+        tampilkanNotif("Gagal menambah teks berjalan: " + error.message, "error");
+      } else {
+        setTeksRun("");
+        fetchSemua();
+        tampilkanNotif("Running text berhasil ditambahkan ke layar TV.");
+      }
+    } finally {
+      setSavingRun(false);
+    }
   };
 
   const tambahMedia = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!judulMedia) return;
+    if (!judulMedia.trim()) return;
+    if (tipeMedia === "gambar" && !filePoster) {
+      tampilkanNotif("Silakan pilih file gambar terlebih dahulu.", "error");
+      return;
+    }
     setUploading(true);
 
     try {
-      let finalUrl = urlYoutube;
+      let finalUrl = urlYoutube.trim();
       if (tipeMedia === "gambar" && filePoster) {
         const compressed = await kompresGambar(filePoster);
         const fileName = "poster_" + Date.now() + ".jpg";
@@ -203,20 +330,23 @@ export default function AdminMasjidPage() {
       }
 
       if (!finalUrl) return;
-      await supabase.from("media_display").insert({
-        judul: judulMedia,
+      const { error: insErr } = await supabase.from("media_display").insert({
+        judul: judulMedia.trim(),
         tipe: tipeMedia,
         url_media: finalUrl,
       });
+      if (insErr) throw insErr;
 
       setJudulMedia("");
       setUrlYoutube("");
       setFilePoster(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       fetchSemua();
-      tampilkanNotif("Media poster/video berhasil ditayangkan.");
+      tampilkanNotif("Media poster/video berhasil ditayangkan ke display.");
     } catch {
       tampilkanNotif(
-        "Gagal mengunggah media. Periksa ukuran file atau bucket Supabase."
+        "Gagal mengunggah media. Periksa ukuran file atau bucket Supabase.",
+        "error"
       );
     } finally {
       setUploading(false);
@@ -225,568 +355,593 @@ export default function AdminMasjidPage() {
 
   const tambahKas = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nominalKas) return;
-    const { error } = await supabase.from("transaksi_kas").insert({
-      tanggal: tglKas,
-      jenis: jenisKas,
-      kategori: kategoriKas,
-      nominal: Number(nominalKas),
-      keterangan: ketKas.trim(),
-    });
-    if (error) {
-      tampilkanNotif("Gagal menyimpan transaksi: " + error.message);
-      return;
+    if (!nominalKas || Number(nominalKas) <= 0) return;
+    setSavingKas(true);
+    try {
+      const { error } = await supabase.from("transaksi_kas").insert({
+        tanggal: tglKas,
+        jenis: jenisKas,
+        kategori: kategoriKas,
+        nominal: Number(nominalKas),
+        keterangan: ketKas.trim(),
+      });
+      if (error) {
+        tampilkanNotif("Gagal menyimpan transaksi: " + error.message, "error");
+        return;
+      }
+      setNominalKas("");
+      setKetKas("");
+      fetchSemua();
+      tampilkanNotif("Transaksi kas disimpan & grafik TV diperbarui.");
+    } finally {
+      setSavingKas(false);
     }
-    setNominalKas("");
-    setKetKas("");
-    fetchSemua();
-    tampilkanNotif("Transaksi kas disimpan & grafik TV diperbarui.");
   };
 
+  const hapusBaris = async (
+    tabel: "transaksi_kas" | "media_display" | "running_text",
+    id: string | number,
+    label: string
+  ) => {
+    if (!window.confirm("Yakin ingin menghapus " + label + " ini?")) return;
+    const { error } = await supabase.from(tabel).delete().eq("id", id);
+    if (error) {
+      tampilkanNotif("Gagal menghapus: " + error.message, "error");
+    } else {
+      fetchSemua();
+      tampilkanNotif("Data " + label + " berhasil dihapus.");
+    }
+  };
+
+  /* HALAMAN LOGIN */
   if (!userEmail) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="relative min-h-screen flex items-center justify-center p-4 overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+          style={{ backgroundImage: "url('/masjid4.jpeg')" }}
+        />
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 z-0 bg-[#F0EFE0]/80 backdrop-blur-sm"
+        />
+
         <form
           onSubmit={handleLogin}
-          className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-2xl"
+          className="relative z-10 w-full max-w-md bg-white/85 backdrop-blur-md border border-[#8CC0EB] rounded-3xl p-7 sm:p-8 space-y-5 shadow-2xl"
         >
-          <h1 className="text-2xl font-bold text-white">Admin Masjid Asyifa</h1>
-          <p className="text-sm text-slate-400">
-            Masuk dengan akun Takmir / Administrator untuk mengatur layar TV Masjid Asyifa Lamongan.
-          </p>
+          <div className="flex flex-col items-center text-center">
+            <img
+              src="/logo-masjid.png"
+              alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+              className="h-16 w-auto object-contain mix-blend-multiply mb-3"
+            />
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] font-bold uppercase tracking-wider">
+              Panel Administrator
+            </span>
+            <p className="text-sm text-[#334E68] mt-2">
+              Masuk dengan akun Takmir untuk mengelola layar TV Masjid Asy-Syifa&apos; Lamongan.
+            </p>
+          </div>
+
           {authError && (
-            <div className="bg-rose-950 border border-rose-700 text-rose-200 text-sm p-3 rounded-xl">
-              {authError}
+            <div className="flex items-center gap-2 bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-sm p-3 rounded-xl font-medium">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{authError}</span>
             </div>
           )}
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">Email</label>
-            <input
-              type="email"
-              required
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white"
-            />
+
+          <div className="space-y-4">
+            <div>
+              <label className={LABEL_CLASS}>Email Takmir / Admin</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="email"
+                  required
+                  placeholder="nama@email.com"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className={INPUT_CLASS + " pl-10"}
+                />
+              </div>
+            </div>
+            <div>
+              <label className={LABEL_CLASS}>Kata Sandi</label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="password"
+                  required
+                  placeholder="••••••••"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className={INPUT_CLASS + " pl-10"}
+                />
+              </div>
+            </div>
           </div>
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-white"
-            />
-          </div>
+
           <button
             type="submit"
-            className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition"
+            disabled={loggingIn}
+            className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-3 rounded-xl shadow-lg transition cursor-pointer"
           >
-            Masuk Dashboard Admin
+            {loggingIn ? "Memeriksa akun..." : "Masuk Dashboard Admin"}
           </button>
         </form>
       </div>
     );
   }
 
+  const daftarTab = [
+    {
+      id: "pengaturan" as const,
+      label: "Identitas & KHGT",
+      icon: Settings,
+      count: null as number | null,
+    },
+    {
+      id: "kas" as const,
+      label: "Keuangan & Grafik Kas",
+      icon: Wallet,
+      count: kasList.length,
+    },
+    {
+      id: "media" as const,
+      label: "Poster & Video",
+      icon: ImageIcon,
+      count: mediaList.length,
+    },
+    {
+      id: "running" as const,
+      label: "Running Text",
+      icon: ScrollText,
+      count: runningList.length,
+    },
+  ];
+
+  /* HALAMAN UTAMA ADMIN */
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8 max-w-5xl mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-800">
-        <div>
-          <h1 className="text-2xl font-bold text-white">
-            Panel Administrator — Masjid Asyifa
-          </h1>
-          <p className="text-xs text-slate-400">Login sebagai: {userEmail}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <a
-            href="/"
-            target="_blank"
-            className="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-600 px-4 py-2 rounded-xl text-sm font-semibold"
-          >
-            <Tv className="w-4 h-4" /> Buka Layar Display
-          </a>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 bg-slate-800 hover:bg-rose-800 px-4 py-2 rounded-xl text-sm"
-          >
-            <LogOut className="w-4 h-4" /> Keluar
-          </button>
-        </div>
-      </div>
+    <div className="relative min-h-screen text-[#0B2545] pb-12">
+      {/* Latar Belakang Serasi dengan Layar Display */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/masjid4.jpeg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
+      />
 
-      {notif && (
-        <div className="mt-4 flex items-center gap-2 bg-emerald-950 border border-emerald-600 text-emerald-200 px-4 py-3 rounded-xl text-sm">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400" /> {notif}
-        </div>
-      )}
+      {/* HEADER ATAS */}
+      <header className="relative z-20 bg-gradient-to-r from-[#8CC0EB]/90 via-[#8CC0EB]/75 to-[#D9ECF9]/90 border-b border-[#4688BD]/30 backdrop-blur-md shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src="/logo-masjid.png"
+              alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+              className="h-11 sm:h-12 w-auto object-contain mix-blend-multiply shrink-0"
+            />
+            <div className="hidden sm:block h-8 w-px bg-[#0B2545]/20 shrink-0" />
+            <div className="min-w-0">
+              <div
+                className="text-sm sm:text-base font-bold text-[#0B2545] leading-tight"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Panel Administrator
+              </div>
+              <div className="text-xs text-[#1E3A5F] truncate">
+                {userEmail}
+              </div>
+            </div>
+          </div>
 
-      <div className="flex flex-wrap gap-2 my-6">
-        {[
-          { id: "pengaturan", label: "Identitas & Lokasi KHGT" },
-          { id: "kas", label: "Keuangan & Grafik Kas" },
-          { id: "media", label: "Poster & Video" },
-          { id: "running", label: "Running Text" },
-        ].map((item) => (
-          <button
-            key={item.id}
-            onClick={() => setTab(item.id as typeof tab)}
+          <div className="flex items-center gap-2">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 bg-[#1B5E94] hover:bg-[#144770] text-white px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md transition"
+            >
+              <Tv className="w-4 h-4" />
+              <span>Buka Layar Display</span>
+            </a>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
+        {/* NOTIFIKASI */}
+        {notif && (
+          <div
             className={
-              "px-4 py-2 rounded-xl text-sm font-semibold transition " +
-              (tab === item.id
-                ? "bg-emerald-600 text-white"
-                : "bg-slate-900 text-slate-400 hover:text-white")
+              "flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-semibold shadow-md border backdrop-blur-md " +
+              (notif.tipe === "sukses"
+                ? "bg-[#ECFDF5]/95 border-[#A7F3D0] text-[#047857]"
+                : "bg-[#FFF7ED]/95 border-[#FED7AA] text-[#C2410C]")
             }
           >
-            {item.label}
-          </button>
-        ))}
-      </div>
+            {notif.tipe === "sukses" ? (
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-[#059669]" />
+            ) : (
+              <AlertCircle className="w-5 h-5 shrink-0 text-[#EA580C]" />
+            )}
+            <span>{notif.teks}</span>
+          </div>
+        )}
 
-      {tab === "pengaturan" && (
-        <form
-          onSubmit={simpanPengaturan}
-          className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5"
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">
-                Nama Masjid
-              </label>
-              <input
-                type="text"
-                value={settings.nama_masjid}
-                onChange={(e) =>
-                  setSettings({ ...settings, nama_masjid: e.target.value })
-                }
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2"
-              />
+        {/* RINGKASAN KAS MASJID (Selaras dengan TV Display) */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-5 py-4 text-white shadow-lg flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-white/90 uppercase tracking-wider">
+                Saldo Kas Masjid
+              </div>
+              <div
+                className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums truncate"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                {formatRupiah(ringkasanKas.saldoAkhir)}
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">
-                Alamat Lengkap Masjid
-              </label>
-              <input
-                type="text"
-                value={settings.alamat}
-                onChange={(e) =>
-                  setSettings({ ...settings, alamat: e.target.value })
-                }
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2"
-              />
+            <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <Landmark className="w-5 h-5 text-white" />
             </div>
           </div>
 
-          <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
-            <label className="text-xs font-bold uppercase text-emerald-400 block">
-              Cari Titik Koordinat Kecamatan / Kelurahan (API KHGT Muhammadiyah)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Ketik kecamatan/kelurahan di Lamongan (misal: Lamongan, Babat, Paciran)..."
-                value={keywordKota}
-                onChange={(e) => setKeywordKota(e.target.value)}
-                className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-              />
-              <button
-                type="button"
-                onClick={handleCariKota}
-                className="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-1.5"
+          <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-5 py-4 shadow-md flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#19876A] uppercase tracking-wider">
+                Total Pemasukan
+              </div>
+              <div
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545] mt-1 tabular-nums truncate"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
               >
-                <Search className="w-4 h-4" /> Cari
-              </button>
+                {formatRupiah(ringkasanKas.totalMasuk)}
+              </div>
             </div>
-            {hasilKota.length > 0 && (
-              <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {hasilKota.map((lok, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      setSettings({
-                        ...settings,
-                        lokasi_nama: lok.display_name,
-                        lat: lok.lat,
-                        lng: lok.lng,
-                      });
-                      setHasilKota([]);
-                    }}
-                    className="w-full text-left text-xs bg-slate-800 hover:bg-emerald-900/50 p-2.5 rounded-lg border border-slate-700"
+            <div className="w-11 h-11 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5 text-[#19876A]" />
+            </div>
+          </div>
+
+          <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-5 py-4 shadow-md flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[#D85F2A] uppercase tracking-wider">
+                Total Pengeluaran
+              </div>
+              <div
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545] mt-1 tabular-nums truncate"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                {formatRupiah(ringkasanKas.totalKeluar)}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center shrink-0">
+              <TrendingDown className="w-5 h-5 text-[#D85F2A]" />
+            </div>
+          </div>
+        </section>
+
+        {/* NAVIGASI TAB */}
+        <nav className="bg-white/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-1.5 shadow-sm flex flex-wrap gap-1.5">
+          {daftarTab.map((item) => {
+            const Icon = item.icon;
+            const aktif = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={
+                  "flex-1 min-w-[9.5rem] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer " +
+                  (aktif
+                    ? "bg-gradient-to-r from-[#4D92C6] to-[#235F92] text-white shadow-md"
+                    : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25 hover:text-[#0B2545]")
+                }
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+                {item.count !== null && (
+                  <span
+                    className={
+                      "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums " +
+                      (aktif
+                        ? "bg-white/25 text-white"
+                        : "bg-[#4688BD]/15 text-[#1B5E94]")
+                    }
                   >
-                    <strong>{lok.display_name}</strong> ({lok.lat}, {lok.lng})
-                  </button>
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* TAB: IDENTITAS & LOKASI KHGT */}
+        {tab === "pengaturan" && (
+          <form onSubmit={simpanPengaturan} className="space-y-4">
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <Settings className="w-4 h-4 text-[#1B5E94]" />
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Identitas Masjid
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Nama Masjid</label>
+                  <input
+                    type="text"
+                    value={settings.nama_masjid}
+                    onChange={(e) =>
+                      setSettings({ ...settings, nama_masjid: e.target.value })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Alamat Lengkap Masjid</label>
+                  <input
+                    type="text"
+                    value={settings.alamat}
+                    onChange={(e) =>
+                      setSettings({ ...settings, alamat: e.target.value })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <MapPin className="w-4 h-4 text-[#1B5E94]" />
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Titik Koordinat Jadwal Sholat (KHGT Muhammadiyah)
+                </h2>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  placeholder="Ketik kecamatan/kelurahan di Lamongan (misal: Lamongan, Babat, Paciran)..."
+                  value={keywordKota}
+                  onChange={(e) => setKeywordKota(e.target.value)}
+                  className={INPUT_CLASS + " flex-1"}
+                />
+                <button
+                  type="button"
+                  onClick={handleCariKota}
+                  disabled={mencariKota}
+                  className="bg-[#1B5E94] hover:bg-[#144770] disabled:opacity-70 text-white px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+                >
+                  <Search className="w-4 h-4" />
+                  {mencariKota ? "Mencari..." : "Cari Lokasi"}
+                </button>
+              </div>
+
+              {hasilKota.length > 0 && (
+                <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                  {hasilKota.map((lok, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSettings({
+                          ...settings,
+                          lokasi_nama: lok.display_name,
+                          lat: lok.lat,
+                          lng: lok.lng,
+                        });
+                        setHasilKota([]);
+                      }}
+                      className="w-full text-left text-xs bg-[#F0EFE0]/80 hover:bg-[#8CC0EB]/30 p-3 rounded-xl border border-[#8CC0EB]/70 text-[#0B2545] transition cursor-pointer"
+                    >
+                      <strong className="text-[#0B2545]">
+                        {lok.display_name}
+                      </strong>{" "}
+                      <span className="text-[#334E68]">
+                        ({lok.lat}, {lok.lng})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="bg-[#F0EFE0]/85 border border-[#8CC0EB]/60 rounded-xl px-4 py-2.5 text-xs text-[#1E3A5F] flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>
+                  Lokasi Aktif:{" "}
+                  <strong className="text-[#0B2545]">
+                    {settings.lokasi_nama}
+                  </strong>
+                </span>
+                <span className="font-mono text-[#334E68]">
+                  Lat: {settings.lat} | Lng: {settings.lng}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <Clock className="w-4 h-4 text-[#1B5E94]" />
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Jeda Iqomah &amp; Durasi Slide
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
+                {[
+                  { key: "iqomah_subuh", label: "Subuh (Mnt)" },
+                  { key: "iqomah_dzuhur", label: "Dzuhur (Mnt)" },
+                  { key: "iqomah_ashar", label: "Ashar (Mnt)" },
+                  { key: "iqomah_maghrib", label: "Maghrib (Mnt)" },
+                  { key: "iqomah_isya", label: "Isya (Mnt)" },
+                  { key: "durasi_slide_detik", label: "Durasi Slide (Dtk)" },
+                ].map((field) => (
+                  <div key={field.key}>
+                    <label className={LABEL_CLASS}>{field.label}</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={Number(
+                        settings[field.key as keyof PengaturanMasjid]
+                      )}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          [field.key]: Number(e.target.value) || 0,
+                        })
+                      }
+                      className={INPUT_CLASS + " font-mono font-bold"}
+                    />
+                  </div>
                 ))}
               </div>
-            )}
-            <p className="text-xs text-slate-400">
-              Lokasi Aktif:{" "}
-              <strong className="text-white">{settings.lokasi_nama}</strong> |
-              Lat: {settings.lat}, Lng: {settings.lng}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-            {[
-              { key: "iqomah_subuh", label: "Iqomah Subuh (Mnt)" },
-              { key: "iqomah_dzuhur", label: "Iqomah Dzuhur (Mnt)" },
-              { key: "iqomah_ashar", label: "Iqomah Ashar (Mnt)" },
-              { key: "iqomah_maghrib", label: "Iqomah Maghrib (Mnt)" },
-              { key: "iqomah_isya", label: "Iqomah Isya (Mnt)" },
-              { key: "durasi_slide_detik", label: "Durasi Slide (Detik)" },
-            ].map((field) => (
-              <div key={field.key}>
-                <label className="text-[0.7rem] text-slate-400 block mb-1">
-                  {field.label}
-                </label>
-                <input
-                  type="number"
-                  value={Number(settings[field.key as keyof PengaturanMasjid])}
-                  onChange={(e) =>
-                    setSettings({
-                      ...settings,
-                      [field.key]: Number(e.target.value),
-                    })
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm"
-                />
-              </div>
-            ))}
-          </div>
-
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-2.5 rounded-xl"
-          >
-            Simpan Pengaturan
-          </button>
-        </form>
-      )}
-
-      {tab === "kas" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahKas}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Tanggal
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={tglKas}
-                  onChange={(e) => setTglKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Jenis
-                </label>
-                <select
-                  value={jenisKas}
-                  onChange={(e) => {
-                    const jenisBaru = e.target.value as "pemasukan" | "debet";
-                    setJenisKas(jenisBaru);
-                    setKategoriKas(
-                      jenisBaru === "pemasukan"
-                        ? KATEGORI_PEMASUKAN[0]
-                        : KATEGORI_PENGELUARAN[0]
-                    );
-                  }}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                >
-                  <option value="pemasukan">Pemasukan (+)</option>
-                  <option value="debet">Pengeluaran / Debet (-)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Kategori
-                </label>
-                <select
-                  value={kategoriKas}
-                  onChange={(e) => setKategoriKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                >
-                  {opsiKategori.map((kat) => (
-                    <option key={kat} value={kat}>
-                      {kat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Nominal (Rp)
-                </label>
-                <input
-                  type="number"
-                  required
-                  min={1}
-                  placeholder="500000"
-                  value={nominalKas}
-                  onChange={(e) => setNominalKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-9">
-                <label className="text-xs text-slate-400 block mb-1">
-                  Uraian / Keterangan
-                </label>
-                <input
-                  type="text"
-                  placeholder={
-                    jenisKas === "pemasukan"
-                      ? "Contoh: Infak Kotak Jumat Pekan ke-3"
-                      : "Contoh: Kajian Rutin & Konsumsi / Tagihan Listrik & Air"
-                  }
-                  value={ketKas}
-                  onChange={(e) => setKetKas(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div className="md:col-span-3">
-                <button
-                  type="submit"
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-4 rounded-xl text-sm flex items-center justify-center gap-1"
-                >
-                  <Plus className="w-4 h-4" /> Simpan
-                </button>
-              </div>
-            </div>
-          </form>
-
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-x-auto">
-            <table className="w-full text-left text-sm min-w-[640px]">
-              <thead className="bg-slate-800 text-slate-300 text-xs uppercase">
-                <tr>
-                  <th className="p-3">Tanggal</th>
-                  <th className="p-3">Jenis</th>
-                  <th className="p-3">Kategori</th>
-                  <th className="p-3">Uraian</th>
-                  <th className="p-3">Nominal</th>
-                  <th className="p-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800">
-                {kasList.map((k) => {
-                  const row = k as TransaksiKasRow;
-                  const uraianText =
-                    (row.uraian && row.uraian.trim()) ||
-                    (row.keterangan && row.keterangan.trim()) ||
-                    "-";
-                  return (
-                    <tr key={k.id}>
-                      <td className="p-3 whitespace-nowrap">{k.tanggal}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span
-                          className={
-                            "px-2 py-0.5 rounded text-xs font-bold " +
-                            (k.jenis === "pemasukan"
-                              ? "bg-emerald-950 text-emerald-400"
-                              : "bg-rose-950 text-rose-400")
-                          }
-                        >
-                          {k.jenis === "pemasukan"
-                            ? "PEMASUKAN"
-                            : "PENGELUARAN"}
-                        </span>
-                      </td>
-                      <td className="p-3 whitespace-nowrap">{k.kategori}</td>
-                      <td
-                        className="p-3 text-slate-300 max-w-xs truncate"
-                        title={uraianText}
-                      >
-                        {uraianText}
-                      </td>
-                      <td className="p-3 font-mono font-bold whitespace-nowrap">
-                        {formatRupiah(Number(k.nominal) || 0)}
-                      </td>
-                      <td className="p-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={async () => {
-                            await supabase
-                              .from("transaksi_kas")
-                              .delete()
-                              .eq("id", k.id);
-                            fetchSemua();
-                          }}
-                          className="text-rose-400 hover:text-rose-300"
-                        >
-                          <Trash2 className="w-4 h-4 inline" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {tab === "media" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahMedia}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4"
-          >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Judul Poster / Video
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={judulMedia}
-                  onChange={(e) => setJudulMedia(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Tipe Konten
-                </label>
-                <select
-                  value={tipeMedia}
-                  onChange={(e) =>
-                    setTipeMedia(e.target.value as "gambar" | "youtube")
-                  }
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-                >
-                  <option value="gambar">Upload Flyer / Poster Gambar</option>
-                  <option value="youtube">Link Video YouTube</option>
-                </select>
-              </div>
-            </div>
-
-            {tipeMedia === "gambar" ? (
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  Pilih File Gambar (JPG/PNG - Otomatis Dikompres)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  required
-                  onChange={(e) => setFilePoster(e.target.files?.[0] || null)}
-                  className="text-sm text-slate-300"
-                />
-              </div>
-            ) : (
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">
-                  URL Video YouTube
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  value={urlYoutube}
-                  onChange={(e) => setUrlYoutube(e.target.value)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={uploading}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm flex items-center gap-2"
-            >
-              <Upload className="w-4 h-4" />
-              {uploading ? "Mengunggah..." : "Tayangkan ke Display"}
-            </button>
-          </form>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {mediaList.map((m) => (
-              <div
-                key={m.id}
-                className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3"
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-6 py-3 rounded-xl inline-flex items-center gap-2 shadow-lg transition cursor-pointer"
               >
+                <Save className="w-4 h-4" />
+                {savingSettings ? "Menyimpan..." : "Simpan Pengaturan"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* TAB: KEUANGAN & GRAFIK KAS */}
+        {tab === "kas" && (
+          <div className="space-y-5">
+            <form
+              onSubmit={tambahKas}
+              className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#0B2545]/10">
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Catat Transaksi Kas Baru
+                </h2>
+                <span className="text-[11px] font-semibold text-[#1B5E94]">
+                  Sinkron otomatis ke grafik TV
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div>
-                  <span className="text-[0.65rem] uppercase bg-slate-800 px-2 py-0.5 rounded text-emerald-400 font-bold">
-                    {m.tipe}
-                  </span>
-                  <h3 className="font-bold text-white mt-2">{m.judul}</h3>
-                  <p className="text-xs text-slate-400 truncate mt-1">
-                    {m.url_media}
-                  </p>
+                  <label className={LABEL_CLASS}>Tanggal</label>
+                  <input
+                    type="date"
+                    required
+                    value={tglKas}
+                    onChange={(e) => setTglKas(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
                 </div>
-                <button
-                  onClick={async () => {
-                    await supabase
-                      .from("media_display")
-                      .delete()
-                      .eq("id", m.id);
-                    fetchSemua();
-                  }}
-                  className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 self-end"
-                >
-                  <Trash2 className="w-4 h-4" /> Hapus
-                </button>
+                <div>
+                  <label className={LABEL_CLASS}>Jenis Transaksi</label>
+                  <select
+                    value={jenisKas}
+                    onChange={(e) => {
+                      const jenisBaru = e.target.value as
+                        | "pemasukan"
+                        | "debet";
+                      setJenisKas(jenisBaru);
+                      setKategoriKas(
+                        jenisBaru === "pemasukan"
+                          ? KATEGORI_PEMASUKAN[0]
+                          : KATEGORI_PENGELUARAN[0]
+                      );
+                    }}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="pemasukan">Pemasukan (+)</option>
+                    <option value="debet">Pengeluaran / Debet (-)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Kategori</label>
+                  <select
+                    value={kategoriKas}
+                    onChange={(e) => setKategoriKas(e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    {opsiKategori.map((kat) => (
+                      <option key={kat} value={kat}>
+                        {kat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Nominal (Rp)</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    placeholder="500000"
+                    value={nominalKas}
+                    onChange={(e) => setNominalKas(e.target.value)}
+                    className={INPUT_CLASS + " font-mono font-bold"}
+                  />
+                  {Number(nominalKas) > 0 && (
+                    <span className="block text-[11px] font-semibold text-[#1B5E94] mt-1">
+                      {formatRupiah(Number(nominalKas))}
+                    </span>
+                  )}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
 
-      {tab === "running" && (
-        <div className="space-y-6">
-          <form
-            onSubmit={tambahRunning}
-            className="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex gap-3"
-          >
-            <input
-              type="text"
-              required
-              placeholder="Ketik teks berjalan baru untuk Masjid Asyifa..."
-              value={teksRun}
-              onChange={(e) => setTeksRun(e.target.value)}
-              className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-sm"
-            />
-            <button
-              type="submit"
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-5 py-2 rounded-xl text-sm"
-            >
-              Tambah
-            </button>
-          </form>
-
-          <div className="space-y-2">
-            {runningList.map((r) => (
-              <div
-                key={r.id}
-                className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex justify-between items-center"
-              >
-                <span className="text-sm text-slate-200">{r.teks}</span>
-                <button
-                  onClick={async () => {
-                    await supabase
-                      .from("running_text")
-                      .delete()
-                      .eq("id", r.id);
-                    fetchSemua();
-                  }}
-                  className="text-rose-400 hover:text-rose-300"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+                <div className="md:col-span-9">
+                  <label className={LABEL_CLASS}>Uraian / Keterangan</label>
+                  <input
+                    type="text"
+                    placeholder={
+                      jenisKas === "pemasukan"
+                        ? "Contoh: Infak Kotak Jumat Pekan ke-3"
+                        : "Contoh: Kajian Rutin & Konsumsi / Tagihan Listrik & Air"
+                    }
+                    value={ketKas}
