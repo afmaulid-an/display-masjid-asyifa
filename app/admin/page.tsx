@@ -151,6 +151,24 @@ const INPUT_CLASS =
 const LABEL_CLASS =
   "text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide";
 
+const HEADER_OVERLAY_STYLE: React.CSSProperties = {
+  background:
+    "linear-gradient(to bottom, rgba(140, 192, 235, 0.94) 0%, rgba(140, 192, 235, 0.78) 52%, rgba(140, 192, 235, 0.42) 76%, rgba(140, 192, 235, 0) 100%)",
+  maskImage:
+    "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)",
+  WebkitMaskImage:
+    "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)",
+};
+
+const FOOTER_OVERLAY_STYLE: React.CSSProperties = {
+  background:
+    "linear-gradient(to top, rgba(140, 192, 235, 0.94) 0%, rgba(140, 192, 235, 0.78) 52%, rgba(140, 192, 235, 0.42) 76%, rgba(140, 192, 235, 0) 100%)",
+  maskImage:
+    "linear-gradient(to top, black 0%, black 65%, transparent 100%)",
+  WebkitMaskImage:
+    "linear-gradient(to top, black 0%, black 65%, transparent 100%)",
+};
+
 export default function AdminMasjidPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [emailInput, setEmailInput] = useState("");
@@ -163,7 +181,6 @@ export default function AdminMasjidPage() {
 
   const [tab, setTab] = useState<AdminTab>("ringkasan");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
   const [tanggalHariIniText, setTanggalHariIniText] = useState("");
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
@@ -360,15 +377,6 @@ export default function AdminMasjidPage() {
     return () => {
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     };
-  }, []);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 8);
-    };
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
@@ -630,7 +638,7 @@ export default function AdminMasjidPage() {
           className="fixed inset-0 z-0 bg-[#F0EFE0]/80 backdrop-blur-sm"
         />
 
-        <div className="relative z-10 flex-1 flex items-center justify-center p-4">
+        <div className="relative z-10 flex-1 flex items-center justify-center p-4 pb-24 sm:pb-24">
           <form
             onSubmit={handleLogin}
             className="w-full max-w-md bg-white/85 backdrop-blur-md border border-[#8CC0EB] rounded-3xl p-5 sm:p-8 space-y-5 shadow-2xl"
@@ -697,9 +705,14 @@ export default function AdminMasjidPage() {
           </form>
         </div>
 
-        {/* FOOTER */}
-        <footer className="relative z-10 w-full mt-auto border-t border-[#4688BD]/30 bg-gradient-to-t from-[#8CC0EB]/70 via-[#E6F1FA]/75 to-[#F0EFE0]/60 backdrop-blur-md">
-          <div className="w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
+        {/* FOOTER GRADASI & BLUR (SERASI DENGAN HEADER) */}
+        <footer className="fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 -top-6 sm:-top-8 backdrop-blur-xl pointer-events-none"
+            style={FOOTER_OVERLAY_STYLE}
+          />
+          <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 text-center pointer-events-auto">
             <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
               Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
             </p>
@@ -770,33 +783,14 @@ export default function AdminMasjidPage() {
         className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
       />
 
-      {/* HEADER FULL WIDTH, FIXED & BLUR SAAT SCROLL */}
-      <header
-        className={
-          "fixed top-0 inset-x-0 z-40 " +
-          (isScrolled ? "pointer-events-auto" : "pointer-events-none")
-        }
-      >
+      {/* HEADER FULL WIDTH, FIXED, SELALU GRADASI & MEMBLUR KONTEN DI BELAKANGNYA */}
+      <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
         <div
           aria-hidden="true"
-          className={
-            "absolute inset-x-0 top-0 transition-all duration-300 " +
-            (isScrolled
-              ? "bottom-0 bg-[#E6F1FA]/80 backdrop-blur-xl border-b border-[#4688BD]/30 shadow-md"
-              : "-bottom-5 sm:-bottom-6 bg-gradient-to-b from-[#8CC0EB]/95 via-[#8CC0EB]/60 to-transparent backdrop-blur-sm")
-          }
-          style={
-            isScrolled
-              ? undefined
-              : {
-                  maskImage:
-                    "linear-gradient(to bottom, black 50%, transparent 100%)",
-                  WebkitMaskImage:
-                    "linear-gradient(to bottom, black 50%, transparent 100%)",
-                }
-          }
+          className="absolute inset-x-0 top-0 -bottom-6 sm:-bottom-8 backdrop-blur-xl pointer-events-none"
+          style={HEADER_OVERLAY_STYLE}
         />
-        <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 sm:pb-2.5 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
+        <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <button
               type="button"
@@ -999,7 +993,7 @@ export default function AdminMasjidPage() {
       )}
 
       {/* KONTEN UTAMA FULL WIDTH */}
-      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
+      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-24 sm:pb-24 lg:pb-28 space-y-4 sm:space-y-5">
         {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
         {tab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
@@ -2137,9 +2131,14 @@ export default function AdminMasjidPage() {
         )}
       </main>
 
-      {/* FOOTER */}
-      <footer className="relative z-10 w-full mt-auto border-t border-[#4688BD]/30 bg-gradient-to-t from-[#8CC0EB]/70 via-[#E6F1FA]/75 to-[#F0EFE0]/60 backdrop-blur-md">
-        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 text-center">
+      {/* FOOTER GRADASI & BLUR (SERASI DENGAN HEADER) */}
+      <footer className="fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 -top-6 sm:-top-8 backdrop-blur-xl pointer-events-none"
+          style={FOOTER_OVERLAY_STYLE}
+        />
+        <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 text-center pointer-events-auto">
           <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
             Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
           </p>
