@@ -13,6 +13,9 @@ import {
 } from "@/lib/supabase";
 import { cariLokasiKHGT, LokasiKHGT } from "@/lib/khgt";
 import {
+  Menu,
+  X,
+  LayoutDashboard,
   Search,
   Plus,
   Trash2,
@@ -36,6 +39,8 @@ import {
   Lock,
   Mail,
 } from "lucide-react";
+
+type AdminTab = "ringkasan" | "pengaturan" | "kas" | "media" | "running";
 
 type TransaksiKasRow = TransaksiKas & {
   uraian?: string | null;
@@ -120,9 +125,9 @@ export default function AdminMasjidPage() {
   const notifTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [tab, setTab] = useState<"pengaturan" | "kas" | "media" | "running">(
-    "pengaturan"
-  );
+  const [tab, setTab] = useState<AdminTab>("ringkasan");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tanggalHariIniText, setTanggalHariIniText] = useState("");
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
     id: 1,
@@ -170,15 +175,33 @@ export default function AdminMasjidPage() {
   const ringkasanKas = useMemo(() => {
     let totalMasuk = 0;
     let totalKeluar = 0;
+    let jumlahMasuk = 0;
+    let jumlahKeluar = 0;
+
     kasList.forEach((t) => {
       const nom = Number(t.nominal) || 0;
-      if (t.jenis === "pemasukan") totalMasuk += nom;
-      else totalKeluar += nom;
+      if (t.jenis === "pemasukan") {
+        totalMasuk += nom;
+        jumlahMasuk += 1;
+      } else {
+        totalKeluar += nom;
+        jumlahKeluar += 1;
+      }
     });
+
+    const totalArus = totalMasuk + totalKeluar;
+    const persenMasuk =
+      totalArus > 0 ? Math.round((totalMasuk / totalArus) * 100) : 0;
+    const persenKeluar = totalArus > 0 ? 100 - persenMasuk : 0;
+
     return {
       totalMasuk,
       totalKeluar,
       saldoAkhir: totalMasuk - totalKeluar,
+      jumlahMasuk,
+      jumlahKeluar,
+      persenMasuk,
+      persenKeluar,
     };
   }, [kasList]);
 
@@ -189,10 +212,32 @@ export default function AdminMasjidPage() {
   };
 
   useEffect(() => {
+    setTanggalHariIniText(
+      new Date().toLocaleDateString("id-ID", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    );
     return () => {
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const fetchSemua = useCallback(async () => {
     const [resSet, resRun, resMed, resKas] = await Promise.all([
@@ -221,10 +266,17 @@ export default function AdminMasjidPage() {
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user?.email) {
         setUserEmail(data.session.user.email);
+        setTab("ringkasan");
         fetchSemua();
       }
     });
   }, [fetchSemua]);
+
+  const pilihMenu = (id: AdminTab) => {
+    setTab(id);
+    setMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -239,6 +291,8 @@ export default function AdminMasjidPage() {
         setAuthError("Email atau kata sandi salah.");
       } else if (data.user?.email) {
         setUserEmail(data.user.email);
+        setTab("ringkasan");
+        setMenuOpen(false);
         fetchSemua();
       }
     } finally {
@@ -248,6 +302,8 @@ export default function AdminMasjidPage() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    setMenuOpen(false);
+    setTab("ringkasan");
     setUserEmail(null);
   };
 
@@ -475,36 +531,56 @@ export default function AdminMasjidPage() {
     );
   }
 
-  const daftarTab = [
+  const daftarMenu: {
+    id: AdminTab;
+    label: string;
+    deskripsi: string;
+    icon: React.ComponentType<{ className?: string }>;
+    count: number | null;
+  }[] = [
     {
-      id: "pengaturan" as const,
-      label: "Identitas & KHGT",
-      icon: Settings,
-      count: null as number | null,
+      id: "ringkasan",
+      label: "Ringkasan Kas",
+      deskripsi: "Saldo, pemasukan & pengeluaran",
+      icon: LayoutDashboard,
+      count: null,
     },
     {
-      id: "kas" as const,
+      id: "pengaturan",
+      label: "Identitas & KHGT",
+      deskripsi: "Profil masjid, koordinat & iqomah",
+      icon: Settings,
+      count: null,
+    },
+    {
+      id: "kas",
       label: "Keuangan & Grafik Kas",
+      deskripsi: "Catat & kelola riwayat transaksi",
       icon: Wallet,
       count: kasList.length,
     },
     {
-      id: "media" as const,
+      id: "media",
       label: "Poster & Video",
+      deskripsi: "Flyer gambar & tautan YouTube",
       icon: ImageIcon,
       count: mediaList.length,
     },
     {
-      id: "running" as const,
+      id: "running",
       label: "Running Text",
+      deskripsi: "Teks berjalan footer layar TV",
       icon: ScrollText,
       count: runningList.length,
     },
   ];
 
+  const menuAktif =
+    daftarMenu.find((item) => item.id === tab) || daftarMenu[0];
+
   /* HALAMAN UTAMA ADMIN */
   return (
-    <div className="relative min-h-screen text-[#0B2545] pb-12">
+    <div className="relative min-h-screen text-[#0B2545] pb-14">
       {/* Latar Belakang Serasi dengan Layar Display */}
       <div
         aria-hidden="true"
@@ -516,155 +592,178 @@ export default function AdminMasjidPage() {
         className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
       />
 
-      {/* HEADER ATAS */}
-      <header className="relative z-20 bg-gradient-to-r from-[#8CC0EB]/90 via-[#8CC0EB]/75 to-[#D9ECF9]/90 border-b border-[#4688BD]/30 backdrop-blur-md shadow-sm">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <img
-              src="/logo-masjid.png"
-              alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
-              className="h-11 sm:h-12 w-auto object-contain mix-blend-multiply shrink-0"
-            />
-            <div className="hidden sm:block h-8 w-px bg-[#0B2545]/20 shrink-0" />
-            <div className="min-w-0">
-              <div
-                className="text-sm sm:text-base font-bold text-[#0B2545] leading-tight"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                Panel Administrator
+      {/* HEADER FIXED & BERGRADASI SEPERTI DISPLAY */}
+      <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 -bottom-6 bg-gradient-to-b from-[#8CC0EB]/95 via-[#8CC0EB]/60 to-transparent backdrop-blur-sm"
+          style={{
+            maskImage:
+              "linear-gradient(to bottom, black 50%, transparent 100%)",
+            WebkitMaskImage:
+              "linear-gradient(to bottom, black 50%, transparent 100%)",
+          }}
+        />
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-3 pb-2.5 flex items-center justify-between gap-2.5 pointer-events-auto">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Buka menu navigasi"
+              aria-expanded={menuOpen}
+              className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/75 hover:bg-white border border-[#4688BD]/40 text-[#0B2545] flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => pilihMenu("ringkasan")}
+              title="Kembali ke Ringkasan Kas"
+              className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+            >
+              <img
+                src="/logo-masjid.png"
+                alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+                className="h-10 sm:h-12 w-auto object-contain mix-blend-multiply shrink-0"
+              />
+              <div className="hidden md:block h-8 w-px bg-[#0B2545]/20 shrink-0" />
+              <div className="hidden md:block min-w-0">
+                <div
+                  className="text-sm font-bold text-[#0B2545] leading-tight"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Panel Administrator
+                </div>
+                <div className="text-xs font-semibold text-[#103766] truncate">
+                  {menuAktif.label}
+                </div>
               </div>
-              <div className="text-xs text-[#1E3A5F] truncate">
-                {userEmail}
-              </div>
-            </div>
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 bg-[#1B5E94] hover:bg-[#144770] text-white px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md transition"
+              title="Buka Layar Display"
+              className="inline-flex items-center justify-center gap-1.5 bg-[#1B5E94] hover:bg-[#144770] text-white px-3 sm:px-4 h-10 rounded-xl text-xs sm:text-sm font-bold shadow-md transition"
             >
-              <Tv className="w-4 h-4" />
-              <span>Buka Layar Display</span>
+              <Tv className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Buka Layar Display</span>
             </a>
             <button
+              type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+              title="Keluar"
+              className="inline-flex items-center justify-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] px-3 sm:px-3.5 h-10 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
         </div>
       </header>
 
-      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
-        {/* NOTIFIKASI */}
-        {notif && (
-          <div
-            className={
-              "flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-semibold shadow-md border backdrop-blur-md " +
-              (notif.tipe === "sukses"
-                ? "bg-[#ECFDF5]/95 border-[#A7F3D0] text-[#047857]"
-                : "bg-[#FFF7ED]/95 border-[#FED7AA] text-[#C2410C]")
-            }
+      {/* BACKDROP & DRAWER MENU BURGER */}
+      <div
+        aria-hidden={!menuOpen}
+        onClick={() => setMenuOpen(false)}
+        className={
+          "fixed inset-0 z-50 bg-[#0B2545]/35 backdrop-blur-[2px] transition-opacity duration-200 " +
+          (menuOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none")
+        }
+      />
+
+      <aside
+        aria-label="Menu Navigasi Admin"
+        aria-hidden={!menuOpen}
+        className={
+          "fixed top-0 left-0 bottom-0 z-[60] w-72 sm:w-80 max-w-[85vw] bg-[#F8F7EE]/95 backdrop-blur-xl border-r border-[#8CC0EB] shadow-2xl flex flex-col transition-transform duration-300 ease-out " +
+          (menuOpen ? "translate-x-0" : "-translate-x-full")
+        }
+      >
+        <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-5 pt-4 pb-4 flex items-center justify-between gap-3 border-b border-[#8CC0EB]/40">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/logo-masjid.png"
+              alt="Logo Masjid Asy-Syifa'"
+              className="h-10 w-auto object-contain mix-blend-multiply shrink-0"
+            />
+            <div className="min-w-0">
+              <div
+                className="text-sm font-bold text-[#0B2545] leading-tight"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Menu Admin
+              </div>
+              <div className="text-[11px] text-[#1E3A5F] truncate">
+                {userEmail}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            tabIndex={menuOpen ? 0 : -1}
+            aria-label="Tutup menu navigasi"
+            className="w-9 h-9 rounded-xl bg-white/80 hover:bg-white border border-[#8CC0EB]/70 text-[#0B2545] flex items-center justify-center transition cursor-pointer shrink-0"
           >
-            {notif.tipe === "sukses" ? (
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-[#059669]" />
-            ) : (
-              <AlertCircle className="w-5 h-5 shrink-0 text-[#EA580C]" />
-            )}
-            <span>{notif.teks}</span>
-          </div>
-        )}
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-        {/* RINGKASAN KAS MASJID (Selaras dengan TV Display) */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div className="bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-5 py-4 text-white shadow-lg flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-white/90 uppercase tracking-wider">
-                Saldo Kas Masjid
-              </div>
-              <div
-                className="text-xl sm:text-2xl font-extrabold mt-1 tabular-nums truncate"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                {formatRupiah(ringkasanKas.saldoAkhir)}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-              <Landmark className="w-5 h-5 text-white" />
-            </div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-5 py-4 shadow-md flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-[#19876A] uppercase tracking-wider">
-                Total Pemasukan
-              </div>
-              <div
-                className="text-xl sm:text-2xl font-extrabold text-[#0B2545] mt-1 tabular-nums truncate"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                {formatRupiah(ringkasanKas.totalMasuk)}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-5 h-5 text-[#19876A]" />
-            </div>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-5 py-4 shadow-md flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-[#D85F2A] uppercase tracking-wider">
-                Total Pengeluaran
-              </div>
-              <div
-                className="text-xl sm:text-2xl font-extrabold text-[#0B2545] mt-1 tabular-nums truncate"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                {formatRupiah(ringkasanKas.totalKeluar)}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center shrink-0">
-              <TrendingDown className="w-5 h-5 text-[#D85F2A]" />
-            </div>
-          </div>
-        </section>
-
-        {/* NAVIGASI TAB */}
-        <nav className="bg-white/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-1.5 shadow-sm flex flex-wrap gap-1.5">
-          {daftarTab.map((item) => {
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
+          {daftarMenu.map((item) => {
             const Icon = item.icon;
             const aktif = tab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                tabIndex={menuOpen ? 0 : -1}
+                onClick={() => pilihMenu(item.id)}
                 className={
-                  "flex-1 min-w-[9.5rem] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer " +
+                  "w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left transition cursor-pointer " +
                   (aktif
-                    ? "bg-gradient-to-r from-[#4D92C6] to-[#235F92] text-white shadow-md"
-                    : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25 hover:text-[#0B2545]")
+                    ? "bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] text-white shadow-md"
+                    : "text-[#0B2545] hover:bg-[#8CC0EB]/25")
                 }
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
+                <div
+                  className={
+                    "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 " +
+                    (aktif
+                      ? "bg-white/20 text-white"
+                      : "bg-[#4688BD]/15 text-[#1B5E94]")
+                  }
+                >
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold leading-tight truncate">
+                    {item.label}
+                  </div>
+                  <div
+                    className={
+                      "text-[11px] truncate mt-0.5 " +
+                      (aktif ? "text-white/85" : "text-[#334E68]")
+                    }
+                  >
+                    {item.deskripsi}
+                  </div>
+                </div>
                 {item.count !== null && (
                   <span
                     className={
-                      "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums " +
+                      "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
                       (aktif
                         ? "bg-white/25 text-white"
                         : "bg-[#4688BD]/15 text-[#1B5E94]")
@@ -678,9 +777,196 @@ export default function AdminMasjidPage() {
           })}
         </nav>
 
-        {/* TAB: IDENTITAS & LOKASI KHGT */}
+        <div className="p-3 border-t border-[#8CC0EB]/40 space-y-2 bg-white/45">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            tabIndex={menuOpen ? 0 : -1}
+            className="w-full inline-flex items-center justify-center gap-2 bg-[#1B5E94] hover:bg-[#144770] text-white py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm transition"
+          >
+            <Tv className="w-4 h-4" /> Buka Layar Display
+          </a>
+          <button
+            type="button"
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={handleLogout}
+            className="w-full inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" /> Keluar Akun
+          </button>
+        </div>
+      </aside>
+
+      {/* TOAST NOTIFIKASI MENGAMBANG */}
+      {notif && (
+        <div
+          className={
+            "fixed top-[4.5rem] sm:top-20 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-sm font-semibold shadow-xl border backdrop-blur-md " +
+            (notif.tipe === "sukses"
+              ? "bg-[#ECFDF5]/95 border-[#A7F3D0] text-[#047857]"
+              : "bg-[#FFF7ED]/95 border-[#FED7AA] text-[#C2410C]")
+          }
+        >
+          {notif.tipe === "sukses" ? (
+            <CheckCircle2 className="w-5 h-5 shrink-0 text-[#059669]" />
+          ) : (
+            <AlertCircle className="w-5 h-5 shrink-0 text-[#EA580C]" />
+          )}
+          <span>{notif.teks}</span>
+        </div>
+      )}
+
+      {/* KONTEN UTAMA (Padding atas agar tidak tertutup header fixed) */}
+      <main className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-24 sm:pt-28 space-y-5">
+        {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN SALDO, PEMASUKAN & PENGELUARAN */}
+        {tab === "ringkasan" && (
+          <section className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h1
+                  className="text-2xl sm:text-3xl font-extrabold text-[#0B2545] leading-tight"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Ringkasan Kas Masjid
+                </h1>
+                <p className="text-sm text-[#1E3A5F] mt-1">
+                  {tanggalHariIniText || "Laporan saldo kas terkini"} — gunakan tombol menu (☰) di kiri atas untuk mengelola data.
+                </p>
+              </div>
+            </div>
+
+            {/* Hero Card Saldo Kas Masjid */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-3xl p-6 sm:p-8 text-white shadow-xl">
+              <div
+                aria-hidden="true"
+                className="absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10 pointer-events-none"
+              />
+              <div
+                aria-hidden="true"
+                className="absolute right-10 -bottom-16 w-36 h-36 rounded-full bg-white/10 pointer-events-none"
+              />
+              <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="min-w-0">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-white/95 text-xs font-bold uppercase tracking-wider">
+                    <Landmark className="w-3.5 h-3.5" />
+                    Saldo Kas Masjid
+                  </div>
+                  <div
+                    className="text-3xl sm:text-5xl font-extrabold mt-3 tabular-nums tracking-tight drop-shadow-sm"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {formatRupiah(ringkasanKas.saldoAkhir)}
+                  </div>
+                  <p className="text-xs sm:text-sm text-white/85 mt-2 font-medium">
+                    Akumulasi dari {kasList.length} transaksi tercatat (Total Pemasukan − Total Pengeluaran)
+                  </p>
+                </div>
+                <div className="hidden sm:flex w-16 h-16 rounded-2xl bg-white/15 border border-white/25 items-center justify-center shrink-0">
+                  <Landmark className="w-8 h-8 text-white" />
+                </div>
+              </div>
+            </div>
+
+            {/* Total Pemasukan & Total Pengeluaran */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-3xl p-6 sm:p-7 shadow-lg flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#19876A] uppercase tracking-wider">
+                    Total Pemasukan
+                  </div>
+                  <div
+                    className="text-2xl sm:text-4xl font-extrabold text-[#0B2545] mt-2 tabular-nums truncate"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {formatRupiah(ringkasanKas.totalMasuk)}
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#334E68] mt-1.5 font-medium">
+                    {ringkasanKas.jumlahMasuk} transaksi pemasukan
+                  </p>
+                </div>
+                <div className="w-14 h-14 rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-7 h-7 text-[#19876A]" />
+                </div>
+              </div>
+
+              <div className="bg-white/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-3xl p-6 sm:p-7 shadow-lg flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[#D85F2A] uppercase tracking-wider">
+                    Total Pengeluaran
+                  </div>
+                  <div
+                    className="text-2xl sm:text-4xl font-extrabold text-[#0B2545] mt-2 tabular-nums truncate"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {formatRupiah(ringkasanKas.totalKeluar)}
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#334E68] mt-1.5 font-medium">
+                    {ringkasanKas.jumlahKeluar} transaksi pengeluaran
+                  </p>
+                </div>
+                <div className="w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center shrink-0">
+                  <TrendingDown className="w-7 h-7 text-[#D85F2A]" />
+                </div>
+              </div>
+            </div>
+
+            {/* Proporsi Arus Kas */}
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 shadow-md space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <span className="text-[#19876A] tabular-nums">
+                  Pemasukan: {ringkasanKas.persenMasuk}%
+                </span>
+                <span className="text-[#334E68] uppercase tracking-wider">
+                  Proporsi Arus Kas
+                </span>
+                <span className="text-[#D85F2A] tabular-nums">
+                  Pengeluaran: {ringkasanKas.persenKeluar}%
+                </span>
+              </div>
+              <div className="w-full h-3.5 rounded-full bg-slate-200/80 overflow-hidden flex">
+                {ringkasanKas.persenMasuk > 0 && (
+                  <div
+                    className="h-full bg-[#19876A] transition-all duration-500"
+                    style={{ width: ringkasanKas.persenMasuk + "%" }}
+                  />
+                )}
+                {ringkasanKas.persenKeluar > 0 && (
+                  <div
+                    className="h-full bg-[#D85F2A] transition-all duration-500"
+                    style={{ width: ringkasanKas.persenKeluar + "%" }}
+                  />
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* HALAMAN 2: IDENTITAS & LOKASI KHGT */}
         {tab === "pengaturan" && (
           <form onSubmit={simpanPengaturan} className="space-y-4">
+            <div className="pb-1">
+              <h1
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545]"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Identitas &amp; Lokasi KHGT
+              </h1>
+              <p className="text-sm text-[#1E3A5F] mt-0.5">
+                Atur nama masjid, titik koordinat jadwal sholat Muhammadiyah, jeda iqomah, dan durasi slide.
+              </p>
+            </div>
+
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4">
               <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
                 <Settings className="w-4 h-4 text-[#1B5E94]" />
@@ -848,9 +1134,23 @@ export default function AdminMasjidPage() {
           </form>
         )}
 
-        {/* TAB: KEUANGAN & GRAFIK KAS */}
+        {/* HALAMAN 3: KEUANGAN & GRAFIK KAS */}
         {tab === "kas" && (
           <div className="space-y-5">
+            <div className="pb-1">
+              <h1
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545]"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Keuangan &amp; Grafik Kas
+              </h1>
+              <p className="text-sm text-[#1E3A5F] mt-0.5">
+                Tambahkan atau hapus transaksi pemasukan dan pengeluaran masjid. Perubahan langsung tersinkron ke layar TV.
+              </p>
+            </div>
+
             <form
               onSubmit={tambahKas}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
@@ -1078,9 +1378,23 @@ export default function AdminMasjidPage() {
           </div>
         )}
 
-        {/* TAB: POSTER & VIDEO */}
+        {/* HALAMAN 4: POSTER & VIDEO */}
         {tab === "media" && (
           <div className="space-y-5">
+            <div className="pb-1">
+              <h1
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545]"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Poster &amp; Video
+              </h1>
+              <p className="text-sm text-[#1E3A5F] mt-0.5">
+                Kelola flyer gambar dan tautan video YouTube yang tampil bergantian di sisi kiri layar TV.
+              </p>
+            </div>
+
             <form
               onSubmit={tambahMedia}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
@@ -1253,9 +1567,23 @@ export default function AdminMasjidPage() {
           </div>
         )}
 
-        {/* TAB: RUNNING TEXT */}
+        {/* HALAMAN 5: RUNNING TEXT */}
         {tab === "running" && (
           <div className="space-y-5">
+            <div className="pb-1">
+              <h1
+                className="text-xl sm:text-2xl font-extrabold text-[#0B2545]"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Running Text
+              </h1>
+              <p className="text-sm text-[#1E3A5F] mt-0.5">
+                Teks berjalan yang tampil di bagian bawah (footer) layar TV.
+              </p>
+            </div>
+
             <form
               onSubmit={tambahRunning}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-3"
@@ -1341,7 +1669,7 @@ export default function AdminMasjidPage() {
             </div>
           </div>
         )}
-      </div>
+      </main>
     </div>
   );
 }
