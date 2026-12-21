@@ -12,6 +12,7 @@ import {
   KATEGORI_PENGELUARAN,
 } from "@/lib/supabase";
 import { cariLokasiKHGT, LokasiKHGT } from "@/lib/khgt";
+import KasChart from "@/components/KasChart";
 import {
   Menu,
   X,
@@ -38,9 +39,13 @@ import {
   Save,
   Lock,
   Mail,
+  Calendar,
+  Filter,
 } from "lucide-react";
 
 type AdminTab = "ringkasan" | "pengaturan" | "kas" | "media" | "running";
+type FilterJenisKas = "pemasukan" | "pengeluaran";
+type FilterModeWaktu = "tanggal" | "bulan" | "tahun";
 
 type TransaksiKasRow = TransaksiKas & {
   uraian?: string | null;
@@ -51,6 +56,21 @@ type NotifState = {
   teks: string;
   tipe: "sukses" | "error";
 } | null;
+
+const NAMA_BULAN = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
 
 async function kompresGambar(file: File): Promise<Blob> {
   return new Promise((resolve) => {
@@ -74,6 +94,22 @@ function formatTanggalLokal(date: Date): string {
   const bulan = String(date.getMonth() + 1).padStart(2, "0");
   const hari = String(date.getDate()).padStart(2, "0");
   return tahun + "-" + bulan + "-" + hari;
+}
+
+function formatAwalBulanLokal(date: Date): string {
+  const tahun = date.getFullYear();
+  const bulan = String(date.getMonth() + 1).padStart(2, "0");
+  return tahun + "-" + bulan + "-01";
+}
+
+function formatTanggalPendek(ymd: string): string {
+  const parts = ymd.split("-");
+  if (parts.length !== 3) return ymd;
+  const tahun = parts[0];
+  const bulanIdx = Number(parts[1]) - 1;
+  const hari = Number(parts[2]);
+  if (!tahun || !hari || bulanIdx < 0 || bulanIdx > 11) return ymd;
+  return hari + " " + NAMA_BULAN[bulanIdx].slice(0, 3) + " " + tahun;
 }
 
 function extractYouTubeId(url: string): string | null {
@@ -162,15 +198,115 @@ export default function AdminMasjidPage() {
   const [filePoster, setFilePoster] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
 
-  const [tglKas, setTglKas] = useState(formatTanggalLokal(new Date()));
+  const [tglKas, setTglKas] = useState(() => formatTanggalLokal(new Date()));
   const [jenisKas, setJenisKas] = useState<"pemasukan" | "debet">("pemasukan");
   const [kategoriKas, setKategoriKas] = useState<string>(KATEGORI_PEMASUKAN[0]);
   const [nominalKas, setNominalKas] = useState("");
   const [ketKas, setKetKas] = useState("");
   const [savingKas, setSavingKas] = useState(false);
 
+  // Filter Riwayat Transaksi Kas (default: Pemasukan bulan berjalan)
+  const [filterJenis, setFilterJenis] = useState<FilterJenisKas>("pemasukan");
+  const [filterMode, setFilterMode] = useState<FilterModeWaktu>("bulan");
+  const [filterBulan, setFilterBulan] = useState<number>(
+    () => new Date().getMonth() + 1
+  );
+  const [filterTahun, setFilterTahun] = useState<number>(() =>
+    new Date().getFullYear()
+  );
+  const [filterTglDari, setFilterTglDari] = useState<string>(() =>
+    formatAwalBulanLokal(new Date())
+  );
+  const [filterTglSampai, setFilterTglSampai] = useState<string>(() =>
+    formatTanggalLokal(new Date())
+  );
+
   const opsiKategori: readonly string[] =
     jenisKas === "pemasukan" ? KATEGORI_PEMASUKAN : KATEGORI_PENGELUARAN;
+
+  const daftarTahun = useMemo(() => {
+    const nowYear = new Date().getFullYear();
+    const setTahun = new Set<number>([
+      nowYear,
+      nowYear - 1,
+      nowYear - 2,
+      filterTahun,
+    ]);
+    kasList.forEach((k) => {
+      const y = Number(String(k.tanggal || "").trim().slice(0, 4));
+      if (y >= 2000 && y <= 2100) setTahun.add(y);
+    });
+    return Array.from(setTahun).sort((a, b) => b - a);
+  }, [kasList, filterTahun]);
+
+  const kasTerfilter = useMemo(() => {
+    const targetYm =
+      String(filterTahun) + "-" + String(filterBulan).padStart(2, "0");
+    const targetTahunStr = String(filterTahun);
+    const dari =
+      filterTglDari && filterTglSampai && filterTglDari > filterTglSampai
+        ? filterTglSampai
+        : filterTglDari;
+    const sampai =
+      filterTglDari && filterTglSampai && filterTglDari > filterTglSampai
+        ? filterTglDari
+        : filterTglSampai;
+
+    return kasList.filter((k) => {
+      const isMasuk = k.jenis === "pemasukan";
+      if (filterJenis === "pemasukan" && !isMasuk) return false;
+      if (filterJenis === "pengeluaran" && isMasuk) return false;
+
+      const tgl = String(k.tanggal || "").trim().slice(0, 10);
+      if (!tgl) return false;
+
+      if (filterMode === "tanggal") {
+        if (dari && tgl < dari) return false;
+        if (sampai && tgl > sampai) return false;
+        return true;
+      }
+      if (filterMode === "bulan") {
+        return tgl.slice(0, 7) === targetYm;
+      }
+      return tgl.slice(0, 4) === targetTahunStr;
+    });
+  }, [
+    kasList,
+    filterJenis,
+    filterMode,
+    filterBulan,
+    filterTahun,
+    filterTglDari,
+    filterTglSampai,
+  ]);
+
+  const totalTerfilter = useMemo(() => {
+    return kasTerfilter.reduce((acc, k) => acc + (Number(k.nominal) || 0), 0);
+  }, [kasTerfilter]);
+
+  const labelPeriodeAktif = useMemo(() => {
+    if (filterMode === "bulan") {
+      return NAMA_BULAN[filterBulan - 1] + " " + filterTahun;
+    }
+    if (filterMode === "tahun") {
+      return "Tahun " + filterTahun;
+    }
+    const dari =
+      filterTglDari && filterTglSampai && filterTglDari > filterTglSampai
+        ? filterTglSampai
+        : filterTglDari;
+    const sampai =
+      filterTglDari && filterTglSampai && filterTglDari > filterTglSampai
+        ? filterTglDari
+        : filterTglSampai;
+    if (dari && sampai) {
+      if (dari === sampai) return formatTanggalPendek(dari);
+      return formatTanggalPendek(dari) + " – " + formatTanggalPendek(sampai);
+    }
+    if (dari) return "Sejak " + formatTanggalPendek(dari);
+    if (sampai) return "Hingga " + formatTanggalPendek(sampai);
+    return "Pilih rentang tanggal";
+  }, [filterMode, filterBulan, filterTahun, filterTglDari, filterTglSampai]);
 
   const ringkasanKas = useMemo(() => {
     let totalMasuk = 0;
@@ -425,6 +561,27 @@ export default function AdminMasjidPage() {
         tampilkanNotif("Gagal menyimpan transaksi: " + error.message, "error");
         return;
       }
+
+      // Arahkan filter riwayat agar transaksi yang baru disimpan langsung terlihat
+      setFilterJenis(jenisKas === "pemasukan" ? "pemasukan" : "pengeluaran");
+      const tglParts = tglKas.split("-");
+      if (tglParts.length === 3) {
+        const y = Number(tglParts[0]);
+        const m = Number(tglParts[1]);
+        if (y >= 2000 && m >= 1 && m <= 12) {
+          if (filterMode === "bulan") {
+            setFilterTahun(y);
+            setFilterBulan(m);
+          } else if (filterMode === "tahun") {
+            setFilterTahun(y);
+          } else if (filterMode === "tanggal") {
+            if (filterTglDari && tglKas < filterTglDari) setFilterTglDari(tglKas);
+            if (filterTglSampai && tglKas > filterTglSampai)
+              setFilterTglSampai(tglKas);
+          }
+        }
+      }
+
       setNominalKas("");
       setKetKas("");
       fetchSemua();
@@ -541,7 +698,7 @@ export default function AdminMasjidPage() {
     {
       id: "ringkasan",
       label: "Ringkasan Kas",
-      deskripsi: "Saldo, pemasukan & pengeluaran",
+      deskripsi: "Saldo, grafik & rincian kategori",
       icon: LayoutDashboard,
       count: null,
     },
@@ -821,7 +978,7 @@ export default function AdminMasjidPage() {
 
       {/* KONTEN UTAMA FULL WIDTH */}
       <main className="relative z-10 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 space-y-4 sm:space-y-5">
-        {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN SALDO, PEMASUKAN & PENGELUARAN */}
+        {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
         {tab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
             <div className="space-y-1">
@@ -952,6 +1109,9 @@ export default function AdminMasjidPage() {
                 </span>
               </div>
             </div>
+
+            {/* Pie Chart & Rincian Pemasukan dan Pengeluaran (dipindah dari Display) */}
+            <KasChart transaksi={kasList} />
           </section>
         )}
 
@@ -1172,7 +1332,7 @@ export default function AdminMasjidPage() {
                   Catat Transaksi Kas Baru
                 </h2>
                 <span className="text-[11px] font-semibold text-[#1B5E94]">
-                  Sinkron otomatis ke grafik TV
+                  Sinkron otomatis ke grafik &amp; display TV
                 </span>
               </div>
 
@@ -1269,30 +1429,220 @@ export default function AdminMasjidPage() {
               </div>
             </form>
 
+            {/* RIWAYAT TRANSAKSI KAS DENGAN FILTER JENIS & RENTANG WAKTU */}
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md overflow-hidden">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex items-center justify-between gap-2">
-                <h3
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
-                  Riwayat Transaksi Kas
-                </h3>
-                <span className="text-xs font-semibold text-[#334E68]">
-                  {kasList.length} transaksi
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3
+                    className="text-sm sm:text-base font-bold text-[#0B2545]"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    Riwayat Transaksi Kas
+                  </h3>
+                  <p className="text-[11px] sm:text-xs font-medium text-[#334E68]">
+                    Menampilkan{" "}
+                    <strong className="text-[#0B2545]">
+                      {filterJenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"}
+                    </strong>{" "}
+                    • {labelPeriodeAktif}
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-bold tabular-nums shrink-0">
+                  {kasTerfilter.length} transaksi
                 </span>
               </div>
 
-              {kasList.length === 0 ? (
-                <div className="px-4 py-8 text-center text-sm text-[#334E68]">
-                  Belum ada transaksi kas tercatat.
+              {/* TOOLBAR FILTER JENIS & TANGGAL/BULAN/TAHUN */}
+              <div className="p-4 sm:px-5 bg-[#F0EFE0]/65 border-b border-[#0B2545]/10 space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  {/* Pilihan Jenis: Pemasukan / Pengeluaran */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                      <Filter className="w-3.5 h-3.5 text-[#1B5E94]" />
+                      Jenis Riwayat
+                    </div>
+                    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setFilterJenis("pemasukan")}
+                        className={
+                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
+                          (filterJenis === "pemasukan"
+                            ? "bg-[#19876A] text-white shadow-sm"
+                            : "text-[#1E3A5F] hover:bg-[#ECFDF5] hover:text-[#19876A]")
+                        }
+                      >
+                        <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                        Pemasukan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFilterJenis("pengeluaran")}
+                        className={
+                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
+                          (filterJenis === "pengeluaran"
+                            ? "bg-[#D85F2A] text-white shadow-sm"
+                            : "text-[#1E3A5F] hover:bg-[#FFF7ED] hover:text-[#D85F2A]")
+                        }
+                      >
+                        <TrendingDown className="w-3.5 h-3.5 shrink-0" />
+                        Pengeluaran
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Pilihan Mode Rentang Waktu: Tanggal / Bulan / Tahun */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                      <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
+                      Filter Periode
+                    </div>
+                    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
+                      {(
+                        [
+                          { id: "tanggal", label: "Tanggal" },
+                          { id: "bulan", label: "Bulan" },
+                          { id: "tahun", label: "Tahun" },
+                        ] as const
+                      ).map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => setFilterMode(mode.id)}
+                          className={
+                            "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer " +
+                            (filterMode === mode.id
+                              ? "bg-[#1B5E94] text-white shadow-sm"
+                              : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25")
+                          }
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Input Periode Sesuai Mode + Ringkasan Total Hasil Filter */}
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full md:max-w-lg">
+                    {filterMode === "tanggal" && (
+                      <>
+                        <div>
+                          <label className={LABEL_CLASS}>Dari Tanggal</label>
+                          <input
+                            type="date"
+                            value={filterTglDari}
+                            onChange={(e) => setFilterTglDari(e.target.value)}
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        <div>
+                          <label className={LABEL_CLASS}>Sampai Tanggal</label>
+                          <input
+                            type="date"
+                            value={filterTglSampai}
+                            onChange={(e) => setFilterTglSampai(e.target.value)}
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                      </>
+                    )}
+
+                    {filterMode === "bulan" && (
+                      <>
+                        <div>
+                          <label className={LABEL_CLASS}>Bulan</label>
+                          <select
+                            value={filterBulan}
+                            onChange={(e) =>
+                              setFilterBulan(Number(e.target.value))
+                            }
+                            className={INPUT_CLASS}
+                          >
+                            {NAMA_BULAN.map((nama, idx) => (
+                              <option key={nama} value={idx + 1}>
+                                {nama}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className={LABEL_CLASS}>Tahun</label>
+                          <select
+                            value={filterTahun}
+                            onChange={(e) =>
+                              setFilterTahun(Number(e.target.value))
+                            }
+                            className={INPUT_CLASS}
+                          >
+                            {daftarTahun.map((th) => (
+                              <option key={th} value={th}>
+                                {th}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </>
+                    )}
+
+                    {filterMode === "tahun" && (
+                      <div className="sm:col-span-2 sm:max-w-[14rem]">
+                        <label className={LABEL_CLASS}>Tahun</label>
+                        <select
+                          value={filterTahun}
+                          onChange={(e) =>
+                            setFilterTahun(Number(e.target.value))
+                          }
+                          className={INPUT_CLASS}
+                        >
+                          {daftarTahun.map((th) => (
+                            <option key={th} value={th}>
+                              {th}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Total Hasil Filter */}
+                  <div
+                    className={
+                      "rounded-xl px-4 py-2.5 border flex items-center justify-between md:justify-end gap-3 shrink-0 " +
+                      (filterJenis === "pemasukan"
+                        ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
+                        : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
+                    }
+                  >
+                    <span className="text-xs font-bold uppercase tracking-wider">
+                      Total{" "}
+                      {filterJenis === "pemasukan"
+                        ? "Pemasukan"
+                        : "Pengeluaran"}
+                    </span>
+                    <span className="text-sm sm:text-base font-mono font-extrabold tabular-nums">
+                      {formatRupiah(totalTerfilter)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {kasTerfilter.length === 0 ? (
+                <div className="px-4 py-10 text-center text-sm text-[#334E68]">
+                  Belum ada transaksi{" "}
+                  <strong>
+                    {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
+                  </strong>{" "}
+                  pada periode <strong>{labelPeriodeAktif}</strong>.
                 </div>
               ) : (
                 <>
                   {/* Tampilan Kartu Rapi untuk Smartphone (< md) */}
                   <div className="md:hidden divide-y divide-[#0B2545]/10">
-                    {kasList.map((k) => {
+                    {kasTerfilter.map((k) => {
                       const row = k as TransaksiKasRow;
                       const uraianText =
                         (row.uraian && row.uraian.trim()) ||
@@ -1381,7 +1731,7 @@ export default function AdminMasjidPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#0B2545]/10">
-                        {kasList.map((k) => {
+                        {kasTerfilter.map((k) => {
                           const row = k as TransaksiKasRow;
                           const uraianText =
                             (row.uraian && row.uraian.trim()) ||
