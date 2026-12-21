@@ -1372,7 +1372,7 @@ export default function AdminMasjidPage() {
                 Ringkasan Kas Masjid
               </h1>
               <p className="text-xs sm:text-sm text-[#1E3A5F]">
-                {tanggalHariIniText || "Laporan saldo kas terkini"} — gunakan tombol menu (☰) di kiri atas untuk mengelola data.
+                {tanggalHariIniText || "Laporan saldo kas terkini"} 
               </p>
             </div>
 
