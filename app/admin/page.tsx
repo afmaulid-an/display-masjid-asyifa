@@ -945,3 +945,403 @@ export default function AdminMasjidPage() {
                         : "Contoh: Kajian Rutin & Konsumsi / Tagihan Listrik & Air"
                     }
                     value={ketKas}
+                    onChange={(e) => setKetKas(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <button
+                    type="submit"
+                    disabled={savingKas}
+                    className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-2.5 px-4 rounded-xl text-sm inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {savingKas ? "Menyimpan..." : "Simpan Transaksi"}
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#0B2545]/10 flex items-center justify-between">
+                <h3
+                  className="text-sm sm:text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Riwayat Transaksi Kas
+                </h3>
+                <span className="text-xs font-semibold text-[#334E68]">
+                  {kasList.length} transaksi
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm min-w-[680px]">
+                  <thead className="bg-[#8CC0EB]/20 text-[#1B5E94] text-xs uppercase font-bold">
+                    <tr>
+                      <th className="px-4 py-3">Tanggal</th>
+                      <th className="px-4 py-3">Jenis</th>
+                      <th className="px-4 py-3">Kategori</th>
+                      <th className="px-4 py-3">Uraian</th>
+                      <th className="px-4 py-3 text-right">Nominal</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0B2545]/10">
+                    {kasList.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="px-4 py-8 text-center text-sm text-[#334E68]"
+                        >
+                          Belum ada transaksi kas tercatat.
+                        </td>
+                      </tr>
+                    ) : (
+                      kasList.map((k) => {
+                        const row = k as TransaksiKasRow;
+                        const uraianText =
+                          (row.uraian && row.uraian.trim()) ||
+                          (row.keterangan && row.keterangan.trim()) ||
+                          "-";
+                        const isMasuk = k.jenis === "pemasukan";
+                        return (
+                          <tr
+                            key={k.id}
+                            className="hover:bg-[#F0EFE0]/60 transition"
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap font-medium text-[#1E3A5F]">
+                              {k.tanggal}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span
+                                className={
+                                  "px-2.5 py-0.5 rounded-full text-[11px] font-bold border " +
+                                  (isMasuk
+                                    ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
+                                    : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
+                                }
+                              >
+                                {isMasuk ? "PEMASUKAN" : "PENGELUARAN"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <span
+                                className={
+                                  "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " +
+                                  getKategoriBadgeClass(String(k.kategori || ""))
+                                }
+                              >
+                                {k.kategori || "Umum"}
+                              </span>
+                            </td>
+                            <td
+                              className="px-4 py-3 text-[#334E68] max-w-xs truncate"
+                              title={uraianText}
+                            >
+                              {uraianText}
+                            </td>
+                            <td
+                              className={
+                                "px-4 py-3 font-mono font-extrabold text-right whitespace-nowrap tabular-nums " +
+                                (isMasuk ? "text-[#19876A]" : "text-[#D85F2A]")
+                              }
+                            >
+                              {isMasuk ? "+" : "-"}{" "}
+                              {formatRupiah(Number(k.nominal) || 0)}
+                            </td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                title="Hapus transaksi"
+                                onClick={() =>
+                                  hapusBaris(
+                                    "transaksi_kas",
+                                    k.id,
+                                    "transaksi kas"
+                                  )
+                                }
+                                className="p-1.5 rounded-lg text-[#D85F2A] hover:bg-[#FFF7ED] transition cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB: POSTER & VIDEO */}
+        {tab === "media" && (
+          <div className="space-y-5">
+            <form
+              onSubmit={tambahMedia}
+              className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#0B2545]/10">
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Tambah Poster atau Video Display
+                </h2>
+                <span className="text-[11px] font-semibold text-[#1B5E94]">
+                  Tampil di area utama kiri TV
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Judul Poster / Video</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Contoh: Kajian Ahad Pagi Masjid Asy-Syifa'"
+                    value={judulMedia}
+                    onChange={(e) => setJudulMedia(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Tipe Konten</label>
+                  <select
+                    value={tipeMedia}
+                    onChange={(e) =>
+                      setTipeMedia(e.target.value as "gambar" | "youtube")
+                    }
+                    className={INPUT_CLASS}
+                  >
+                    <option value="gambar">Upload Flyer / Poster Gambar</option>
+                    <option value="youtube">Link Video YouTube</option>
+                  </select>
+                </div>
+              </div>
+
+              {tipeMedia === "gambar" ? (
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Pilih File Gambar (JPG/PNG — Otomatis Dikompres)
+                  </label>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    required
+                    onChange={(e) =>
+                      setFilePoster(e.target.files?.[0] || null)
+                    }
+                    className="block w-full text-sm text-[#1E3A5F] bg-white/80 border border-dashed border-[#4688BD] rounded-xl p-3 file:mr-3 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1B5E94] file:text-white hover:file:bg-[#144770] file:cursor-pointer cursor-pointer"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className={LABEL_CLASS}>URL Video YouTube</label>
+                  <input
+                    type="url"
+                    required
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    value={urlYoutube}
+                    onChange={(e) => setUrlYoutube(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={uploading}
+                className="bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-5 py-2.5 rounded-xl text-sm inline-flex items-center gap-2 shadow-md transition cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                {uploading ? "Mengunggah..." : "Tayangkan ke Display"}
+              </button>
+            </form>
+
+            {mediaList.length === 0 ? (
+              <div className="bg-white/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-8 text-center text-sm text-[#334E68] shadow-sm">
+                Belum ada poster atau video yang ditayangkan.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {mediaList.map((m) => {
+                  const ytId =
+                    m.tipe === "youtube" ? extractYouTubeId(m.url_media) : null;
+                  return (
+                    <div
+                      key={m.id}
+                      className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl overflow-hidden shadow-md flex flex-col justify-between"
+                    >
+                      <div className="relative h-40 bg-gradient-to-br from-[#1B5E94] to-[#0B2545] flex items-center justify-center overflow-hidden">
+                        {m.tipe === "gambar" ? (
+                          <img
+                            src={m.url_media}
+                            alt={m.judul}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : ytId ? (
+                          <>
+                            <img
+                              src={
+                                "https://img.youtube.com/vi/" +
+                                ytId +
+                                "/hqdefault.jpg"
+                              }
+                              alt={m.judul}
+                              className="w-full h-full object-cover opacity-85"
+                            />
+                            <div className="absolute inset-0 flex items-center justify-center bg-[#0B2545]/25">
+                              <PlayCircle className="w-12 h-12 text-white drop-shadow-lg" />
+                            </div>
+                          </>
+                        ) : (
+                          <PlayCircle className="w-12 h-12 text-white/85" />
+                        )}
+
+                        <span className="absolute top-2.5 left-2.5 text-[10px] uppercase tracking-wider bg-[#0B2545]/80 text-[#FFF9D2] px-2.5 py-1 rounded-full font-bold backdrop-blur-sm">
+                          {getLabelTipeMedia(m.tipe)}
+                        </span>
+                      </div>
+
+                      <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                        <div>
+                          <h3
+                            className="font-bold text-[#0B2545] text-sm line-clamp-2"
+                            style={{
+                              fontFamily:
+                                "var(--font-roboto-slab), Georgia, serif",
+                            }}
+                          >
+                            {m.judul}
+                          </h3>
+                          <a
+                            href={m.url_media}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-[#1B5E94] hover:underline mt-1 max-w-full"
+                          >
+                            <span className="truncate">Buka tautan media</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                        </div>
+
+                        <div className="flex justify-end pt-2 border-t border-[#0B2545]/10">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              hapusBaris("media_display", m.id, "media")
+                            }
+                            className="text-xs font-bold text-[#D85F2A] hover:bg-[#FFF7ED] px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Hapus
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB: RUNNING TEXT */}
+        {tab === "running" && (
+          <div className="space-y-5">
+            <form
+              onSubmit={tambahRunning}
+              className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-5 sm:p-6 shadow-md space-y-3"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-[#0B2545]/10">
+                <h2
+                  className="text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Tambah Teks Berjalan (Footer TV)
+                </h2>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="Ketik teks berjalan baru untuk Masjid Asy-Syifa'..."
+                  value={teksRun}
+                  onChange={(e) => setTeksRun(e.target.value)}
+                  className={INPUT_CLASS + " flex-1"}
+                />
+                <button
+                  type="submit"
+                  disabled={savingRun}
+                  className="bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-5 py-2.5 rounded-xl text-sm inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  {savingRun ? "Menambah..." : "Tambah Teks"}
+                </button>
+              </div>
+            </form>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl overflow-hidden shadow-md">
+              <div className="px-5 py-3.5 border-b border-[#0B2545]/10 flex items-center justify-between">
+                <h3
+                  className="text-sm sm:text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Daftar Teks Berjalan Aktif
+                </h3>
+                <span className="text-xs font-semibold text-[#334E68]">
+                  {runningList.length} item
+                </span>
+              </div>
+
+              {runningList.length === 0 ? (
+                <div className="px-5 py-8 text-center text-sm text-[#334E68]">
+                  Belum ada teks berjalan. Layar TV akan menampilkan teks bawaan masjid.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#0B2545]/10">
+                  {runningList.map((r, idx) => (
+                    <div
+                      key={r.id}
+                      className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F0EFE0]/60 transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="w-7 h-7 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <span className="text-sm font-medium text-[#0B2545]">
+                          {r.teks}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        title="Hapus teks berjalan"
+                        onClick={() =>
+                          hapusBaris("running_text", r.id, "running text")
+                        }
+                        className="p-1.5 rounded-lg text-[#D85F2A] hover:bg-[#FFF7ED] transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
