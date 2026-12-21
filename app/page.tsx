@@ -16,9 +16,8 @@ import {
   formatRupiah,
 } from "@/lib/supabase";
 import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
-import KasChart from "@/components/KasChart";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
-import { Maximize } from "lucide-react";
+import { Maximize, TrendingUp, TrendingDown } from "lucide-react";
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
@@ -480,24 +479,76 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS MASJID, LAPORAN KEUANGAN MASJID & QRIS INFAK (5 KOLOM) */}
-        <aside className="lg:col-span-5 flex flex-col gap-2 xl:gap-2.5 2xl:gap-3 min-h-0">
+        {/* PANEL KANAN: SALDO KAS MASJID, RINGKASAN UMUM PEMASUKAN & PENGELUARAN, DAN QRIS INFAK (5 KOLOM) */}
+        <aside className="lg:col-span-5 flex flex-col gap-2.5 xl:gap-3 2xl:gap-4 min-h-0">
           {/* KARTU SALDO KAS MASJID */}
-          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-2 xl:px-5 xl:py-2.5 2xl:px-6 2xl:py-3.5 text-white shadow-xl">
-            <div className="text-xs xl:text-sm 2xl:text-lg font-semibold text-white/95 leading-tight">
+          <div className="shrink-0 bg-gradient-to-br from-[#4D92C6] via-[#3A7CB8] to-[#235F92] border border-white/40 rounded-2xl px-4 py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-5 text-white shadow-xl">
+            <div className="text-xs xl:text-sm 2xl:text-lg font-semibold text-white/95 uppercase tracking-wider leading-tight">
               Saldo Kas Masjid
             </div>
             <div
-              className="text-2xl lg:text-[1.75rem] xl:text-[2rem] 2xl:text-[2.75rem] font-extrabold text-white mt-0.5 leading-tight tabular-nums drop-shadow-sm"
+              className="text-2xl lg:text-[1.85rem] xl:text-[2.2rem] 2xl:text-[3rem] font-extrabold text-white mt-1 leading-tight tabular-nums break-words drop-shadow-sm"
               style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
             >
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
           </div>
 
-          {/* KARTU LAPORAN KEUANGAN MASJID (Pie/Donut Chart Pemasukan & Pengeluaran) */}
-          <div className="flex-1 min-h-[16rem] lg:min-h-0">
-            <KasChart transaksi={transaksi} />
+          {/* KARTU LAPORAN KEUANGAN MASJID (Pemasukan & Pengeluaran Saja) */}
+          <div className="flex-1 min-h-[12rem] lg:min-h-0 flex flex-col bg-[#FFEBCC]/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 2xl:p-5 shadow-xl gap-2.5 xl:gap-3 2xl:gap-4 overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-0.5">
+              <h2
+                className="text-sm xl:text-base 2xl:text-[1.45rem] font-bold text-[#0B2545] leading-tight"
+                style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+              >
+                Laporan Keuangan Masjid
+              </h2>
+              <span className="text-[10px] xl:text-[11px] 2xl:text-xs font-bold text-[#1B5E94] uppercase tracking-wider whitespace-nowrap">
+                Ringkasan Umum
+              </span>
+            </div>
+
+            <div className="flex-1 grid grid-cols-1 gap-2.5 xl:gap-3 2xl:gap-4 min-h-0">
+              {/* TOTAL PEMASUKAN */}
+              <div className="bg-white/80 backdrop-blur-sm border border-[#8CC0EB]/75 rounded-xl 2xl:rounded-2xl px-4 py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-5 shadow-md flex items-center justify-between gap-3 min-h-0">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs xl:text-sm 2xl:text-lg font-bold text-[#19876A] uppercase tracking-wider leading-tight">
+                    Pemasukan
+                  </div>
+                  <div
+                    className="text-xl sm:text-2xl lg:text-[1.5rem] xl:text-[1.95rem] 2xl:text-[2.6rem] font-extrabold text-[#0B2545] mt-1 leading-tight tabular-nums break-words"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {formatRupiah(ringkasanKas.totalMasuk)}
+                  </div>
+                </div>
+                <div className="w-10 h-10 xl:w-12 xl:h-12 2xl:w-16 2xl:h-16 rounded-xl 2xl:rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-5 h-5 xl:w-6 xl:h-6 2xl:w-8 2xl:h-8 text-[#19876A]" />
+                </div>
+              </div>
+
+              {/* TOTAL PENGELUARAN */}
+              <div className="bg-white/80 backdrop-blur-sm border border-[#8CC0EB]/75 rounded-xl 2xl:rounded-2xl px-4 py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-5 shadow-md flex items-center justify-between gap-3 min-h-0">
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs xl:text-sm 2xl:text-lg font-bold text-[#D85F2A] uppercase tracking-wider leading-tight">
+                    Pengeluaran
+                  </div>
+                  <div
+                    className="text-xl sm:text-2xl lg:text-[1.5rem] xl:text-[1.95rem] 2xl:text-[2.6rem] font-extrabold text-[#0B2545] mt-1 leading-tight tabular-nums break-words"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    {formatRupiah(ringkasanKas.totalDebet)}
+                  </div>
+                </div>
+                <div className="w-10 h-10 xl:w-12 xl:h-12 2xl:w-16 2xl:h-16 rounded-xl 2xl:rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] flex items-center justify-center shrink-0">
+                  <TrendingDown className="w-5 h-5 xl:w-6 xl:h-6 2xl:w-8 2xl:h-8 text-[#D85F2A]" />
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* KARTU QRIS INFAK & REKENING BSI */}
