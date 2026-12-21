@@ -151,7 +151,7 @@ const INPUT_CLASS =
 const LABEL_CLASS =
   "text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide";
 
-const HEADER_OVERLAY_STYLE: React.CSSProperties = {
+const HEADER_TOP_STYLE: React.CSSProperties = {
   background:
     "linear-gradient(to bottom, rgba(140, 192, 235, 0.94) 0%, rgba(140, 192, 235, 0.78) 52%, rgba(140, 192, 235, 0.42) 76%, rgba(140, 192, 235, 0) 100%)",
   maskImage:
@@ -160,13 +160,14 @@ const HEADER_OVERLAY_STYLE: React.CSSProperties = {
     "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)",
 };
 
-const FOOTER_OVERLAY_STYLE: React.CSSProperties = {
+const HEADER_SCROLLED_STYLE: React.CSSProperties = {
   background:
-    "linear-gradient(to top, rgba(140, 192, 235, 0.94) 0%, rgba(140, 192, 235, 0.78) 52%, rgba(140, 192, 235, 0.42) 76%, rgba(140, 192, 235, 0) 100%)",
-  maskImage:
-    "linear-gradient(to top, black 0%, black 65%, transparent 100%)",
-  WebkitMaskImage:
-    "linear-gradient(to top, black 0%, black 65%, transparent 100%)",
+    "linear-gradient(to bottom, #74B2E3 0%, #99C8EE 55%, #D3E7F7 100%)",
+};
+
+const FOOTER_GRADIENT_STYLE: React.CSSProperties = {
+  background:
+    "linear-gradient(to top, rgba(140, 192, 235, 0.92) 0%, rgba(140, 192, 235, 0.65) 55%, rgba(140, 192, 235, 0) 100%)",
 };
 
 export default function AdminMasjidPage() {
@@ -181,6 +182,7 @@ export default function AdminMasjidPage() {
 
   const [tab, setTab] = useState<AdminTab>("ringkasan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [tanggalHariIniText, setTanggalHariIniText] = useState("");
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
@@ -377,6 +379,15 @@ export default function AdminMasjidPage() {
     return () => {
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     };
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
@@ -638,7 +649,7 @@ export default function AdminMasjidPage() {
           className="fixed inset-0 z-0 bg-[#F0EFE0]/80 backdrop-blur-sm"
         />
 
-        <div className="relative z-10 flex-1 flex items-center justify-center p-4 pb-24 sm:pb-24">
+        <div className="relative z-10 flex-1 flex items-center justify-center p-4 py-8">
           <form
             onSubmit={handleLogin}
             className="w-full max-w-md bg-white/85 backdrop-blur-md border border-[#8CC0EB] rounded-3xl p-5 sm:p-8 space-y-5 shadow-2xl"
@@ -705,14 +716,14 @@ export default function AdminMasjidPage() {
           </form>
         </div>
 
-        {/* FOOTER GRADASI & BLUR (SERASI DENGAN HEADER) */}
-        <footer className="fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+        {/* FOOTER (HANYA DI BAGIAN PALING BAWAH HALAMAN) */}
+        <footer className="relative z-10 w-full mt-auto pt-4">
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 bottom-0 -top-6 sm:-top-8 backdrop-blur-xl pointer-events-none"
-            style={FOOTER_OVERLAY_STYLE}
+            className="absolute inset-0 backdrop-blur-sm pointer-events-none"
+            style={FOOTER_GRADIENT_STYLE}
           />
-          <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 text-center pointer-events-auto">
+          <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
             <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
               Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
             </p>
@@ -783,13 +794,32 @@ export default function AdminMasjidPage() {
         className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
       />
 
-      {/* HEADER FULL WIDTH, FIXED, SELALU GRADASI & MEMBLUR KONTEN DI BELAKANGNYA */}
-      <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+      {/* HEADER FULL WIDTH, FIXED — GRADASI HALUS DI ATAS, SOLID BERGRADASI SAAT SCROLL */}
+      <header
+        className={
+          "fixed top-0 inset-x-0 z-40 " +
+          (isScrolled ? "pointer-events-auto" : "pointer-events-none")
+        }
+      >
+        {/* Lapisan 1: Gradasi transparan & blur saat posisi di atas */}
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 -bottom-6 sm:-bottom-8 backdrop-blur-xl pointer-events-none"
-          style={HEADER_OVERLAY_STYLE}
+          className={
+            "absolute inset-x-0 top-0 -bottom-6 sm:-bottom-8 backdrop-blur-xl pointer-events-none transition-opacity duration-300 " +
+            (isScrolled ? "opacity-0" : "opacity-100")
+          }
+          style={HEADER_TOP_STYLE}
         />
+        {/* Lapisan 2: Gradasi solid 100% (opaque) saat halaman di-scroll ke bawah */}
+        <div
+          aria-hidden="true"
+          className={
+            "absolute inset-0 border-b border-[#4688BD]/30 shadow-md pointer-events-none transition-opacity duration-300 " +
+            (isScrolled ? "opacity-100" : "opacity-0")
+          }
+          style={HEADER_SCROLLED_STYLE}
+        />
+
         <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <button
@@ -797,7 +827,7 @@ export default function AdminMasjidPage() {
               onClick={() => setMenuOpen(true)}
               aria-label="Buka menu navigasi"
               aria-expanded={menuOpen}
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/75 hover:bg-white border border-[#4688BD]/40 text-[#0B2545] flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/80 hover:bg-white border border-[#4688BD]/40 text-[#0B2545] flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -847,7 +877,7 @@ export default function AdminMasjidPage() {
               onClick={handleLogout}
               title="Keluar"
               aria-label="Keluar"
-              className="inline-flex items-center justify-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] w-9 h-9 sm:w-auto sm:h-10 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-white/85 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] w-9 h-9 sm:w-auto sm:h-10 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
             >
               <LogOut className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Keluar</span>
@@ -993,7 +1023,7 @@ export default function AdminMasjidPage() {
       )}
 
       {/* KONTEN UTAMA FULL WIDTH */}
-      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-24 sm:pb-24 lg:pb-28 space-y-4 sm:space-y-5">
+      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
         {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
         {tab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
@@ -1470,11 +1500,11 @@ export default function AdminMasjidPage() {
                 </span>
               </div>
 
-              {/* TOOLBAR FILTER JENIS & TANGGAL/BULAN/TAHUN */}
-              <div className="p-4 sm:px-5 bg-[#F0EFE0]/65 border-b border-[#0B2545]/10 space-y-3.5">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  {/* Pilihan Jenis: Pemasukan / Pengeluaran */}
-                  <div className="space-y-1.5">
+              {/* TOOLBAR FILTER JENIS & FILTER PERIODE (INPUT WAKTU DI BAWAH FILTER PERIODE) */}
+              <div className="p-4 sm:px-5 bg-[#F0EFE0]/65 border-b border-[#0B2545]/10">
+                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                  {/* Kiri: Pilihan Jenis Riwayat (Pemasukan / Pengeluaran) */}
+                  <div className="space-y-1.5 shrink-0">
                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
                       <Filter className="w-3.5 h-3.5 text-[#1B5E94]" />
                       Jenis Riwayat
@@ -1509,83 +1539,104 @@ export default function AdminMasjidPage() {
                     </div>
                   </div>
 
-                  {/* Pilihan Mode Rentang Waktu: Tanggal / Bulan / Tahun */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
-                      <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
-                      Filter Periode
-                    </div>
-                    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
-                      {(
-                        [
-                          { id: "tanggal", label: "Tanggal" },
-                          { id: "bulan", label: "Bulan" },
-                          { id: "tahun", label: "Tahun" },
-                        ] as const
-                      ).map((mode) => (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          onClick={() => setFilterMode(mode.id)}
-                          className={
-                            "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer " +
-                            (filterMode === mode.id
-                              ? "bg-[#1B5E94] text-white shadow-sm"
-                              : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25")
-                          }
-                        >
-                          {mode.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Input Periode Sesuai Mode + Ringkasan Total Hasil Filter */}
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 pt-1">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full md:max-w-lg">
-                    {filterMode === "tanggal" && (
-                      <>
-                        <div>
-                          <label className={LABEL_CLASS}>Dari Tanggal</label>
-                          <input
-                            type="date"
-                            value={filterTglDari}
-                            onChange={(e) => setFilterTglDari(e.target.value)}
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                        <div>
-                          <label className={LABEL_CLASS}>Sampai Tanggal</label>
-                          <input
-                            type="date"
-                            value={filterTglSampai}
-                            onChange={(e) => setFilterTglSampai(e.target.value)}
-                            className={INPUT_CLASS}
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {filterMode === "bulan" && (
-                      <>
-                        <div>
-                          <label className={LABEL_CLASS}>Bulan</label>
-                          <select
-                            value={filterBulan}
-                            onChange={(e) =>
-                              setFilterBulan(Number(e.target.value))
+                  {/* Kanan: Filter Periode + Input Filter Waktu tepat di bawahnya */}
+                  <div className="flex flex-col gap-3 w-full lg:w-auto lg:min-w-[24rem] lg:max-w-[30rem]">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                        <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
+                        Filter Periode
+                      </div>
+                      <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
+                        {(
+                          [
+                            { id: "tanggal", label: "Tanggal" },
+                            { id: "bulan", label: "Bulan" },
+                            { id: "tahun", label: "Tahun" },
+                          ] as const
+                        ).map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            onClick={() => setFilterMode(mode.id)}
+                            className={
+                              "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer " +
+                              (filterMode === mode.id
+                                ? "bg-[#1B5E94] text-white shadow-sm"
+                                : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25")
                             }
-                            className={INPUT_CLASS}
                           >
-                            {NAMA_BULAN.map((nama, idx) => (
-                              <option key={nama} value={idx + 1}>
-                                {nama}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
+                            {mode.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Input Filter Waktu Sesuai Mode */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+                      {filterMode === "tanggal" && (
+                        <>
+                          <div>
+                            <label className={LABEL_CLASS}>Dari Tanggal</label>
+                            <input
+                              type="date"
+                              value={filterTglDari}
+                              onChange={(e) => setFilterTglDari(e.target.value)}
+                              className={INPUT_CLASS}
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Sampai Tanggal</label>
+                            <input
+                              type="date"
+                              value={filterTglSampai}
+                              onChange={(e) =>
+                                setFilterTglSampai(e.target.value)
+                              }
+                              className={INPUT_CLASS}
+                            />
+                          </div>
+                        </>
+                      )}
+
+                      {filterMode === "bulan" && (
+                        <>
+                          <div>
+                            <label className={LABEL_CLASS}>Bulan</label>
+                            <select
+                              value={filterBulan}
+                              onChange={(e) =>
+                                setFilterBulan(Number(e.target.value))
+                              }
+                              className={INPUT_CLASS}
+                            >
+                              {NAMA_BULAN.map((nama, idx) => (
+                                <option key={nama} value={idx + 1}>
+                                  {nama}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div>
+                            <label className={LABEL_CLASS}>Tahun</label>
+                            <select
+                              value={filterTahun}
+                              onChange={(e) =>
+                                setFilterTahun(Number(e.target.value))
+                              }
+                              className={INPUT_CLASS}
+                            >
+                              {daftarTahun.map((th) => (
+                                <option key={th} value={th}>
+                                  {th}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </>
+                      )}
+
+                      {filterMode === "tahun" && (
+                        <div className="sm:col-span-2 sm:max-w-[14rem]">
                           <label className={LABEL_CLASS}>Tahun</label>
                           <select
                             value={filterTahun}
@@ -1601,47 +1652,8 @@ export default function AdminMasjidPage() {
                             ))}
                           </select>
                         </div>
-                      </>
-                    )}
-
-                    {filterMode === "tahun" && (
-                      <div className="sm:col-span-2 sm:max-w-[14rem]">
-                        <label className={LABEL_CLASS}>Tahun</label>
-                        <select
-                          value={filterTahun}
-                          onChange={(e) =>
-                            setFilterTahun(Number(e.target.value))
-                          }
-                          className={INPUT_CLASS}
-                        >
-                          {daftarTahun.map((th) => (
-                            <option key={th} value={th}>
-                              {th}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Total Hasil Filter */}
-                  <div
-                    className={
-                      "rounded-xl px-4 py-2.5 border flex items-center justify-between md:justify-end gap-3 shrink-0 " +
-                      (filterJenis === "pemasukan"
-                        ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
-                        : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
-                    }
-                  >
-                    <span className="text-xs font-bold uppercase tracking-wider">
-                      Total{" "}
-                      {filterJenis === "pemasukan"
-                        ? "Pemasukan"
-                        : "Pengeluaran"}
-                    </span>
-                    <span className="text-sm sm:text-base font-mono font-extrabold tabular-nums">
-                      {formatRupiah(totalTerfilter)}
-                    </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1828,6 +1840,33 @@ export default function AdminMasjidPage() {
                   </div>
                 </>
               )}
+
+              {/* TOTAL HASIL FILTER (DI BAGIAN PALING BAWAH DI BAWAH RINCIAN TRANSAKSI) */}
+              <div className="px-4 sm:px-5 py-4 bg-[#F0EFE0]/70 border-t border-[#0B2545]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="text-xs sm:text-sm font-semibold text-[#334E68]">
+                  Ringkasan {kasTerfilter.length} transaksi{" "}
+                  <strong className="text-[#0B2545]">
+                    {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
+                  </strong>{" "}
+                  • {labelPeriodeAktif}
+                </div>
+                <div
+                  className={
+                    "rounded-xl px-4 py-2.5 border flex items-center justify-between sm:justify-end gap-3 shrink-0 " +
+                    (filterJenis === "pemasukan"
+                      ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
+                      : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
+                  }
+                >
+                  <span className="text-xs font-bold uppercase tracking-wider">
+                    Total{" "}
+                    {filterJenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"}
+                  </span>
+                  <span className="text-sm sm:text-base lg:text-lg font-mono font-extrabold tabular-nums">
+                    {formatRupiah(totalTerfilter)}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -2131,14 +2170,14 @@ export default function AdminMasjidPage() {
         )}
       </main>
 
-      {/* FOOTER GRADASI & BLUR (SERASI DENGAN HEADER) */}
-      <footer className="fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+      {/* FOOTER (HANYA DI BAGIAN PALING BAWAH HALAMAN) */}
+      <footer className="relative z-10 w-full mt-auto pt-4">
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 -top-6 sm:-top-8 backdrop-blur-xl pointer-events-none"
-          style={FOOTER_OVERLAY_STYLE}
+          className="absolute inset-0 backdrop-blur-sm pointer-events-none"
+          style={FOOTER_GRADIENT_STYLE}
         />
-        <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3 sm:py-3.5 text-center pointer-events-auto">
+        <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
           <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
             Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
           </p>
