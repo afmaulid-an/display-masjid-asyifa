@@ -14,8 +14,10 @@ import {
 import { cariLokasiKHGT, LokasiKHGT } from "@/lib/khgt";
 import KasChart from "@/components/KasChart";
 import {
-  Menu,
-  X,
+  ChevronLeft,
+  ChevronDown,
+  ChevronUp,
+  GripVertical,
   LayoutDashboard,
   Search,
   Plus,
@@ -102,14 +104,40 @@ function formatAwalBulanLokal(date: Date): string {
   return tahun + "-" + bulan + "-01";
 }
 
-function formatTanggalPendek(ymd: string): string {
-  const parts = ymd.split("-");
+function formatDDMMYYYY(ymd: string): string {
+  if (!ymd) return "";
+  const clean = ymd.trim().slice(0, 10);
+  const parts = clean.split("-");
   if (parts.length !== 3) return ymd;
   const tahun = parts[0];
-  const bulanIdx = Number(parts[1]) - 1;
-  const hari = Number(parts[2]);
-  if (!tahun || !hari || bulanIdx < 0 || bulanIdx > 11) return ymd;
-  return hari + " " + NAMA_BULAN[bulanIdx].slice(0, 3) + " " + tahun;
+  const bulan = parts[1];
+  const hari = parts[2];
+  if (!tahun || !bulan || !hari) return ymd;
+  return hari.padStart(2, "0") + "/" + bulan.padStart(2, "0") + "/" + tahun;
+}
+
+function parseDDMMYYYYtoYMD(input: string): string | null {
+  const match = input.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) return null;
+  const d = Number(match[1]);
+  const m = Number(match[2]);
+  const y = Number(match[3]);
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const dt = new Date(y, m - 1, d);
+  if (
+    dt.getFullYear() !== y ||
+    dt.getMonth() !== m - 1 ||
+    dt.getDate() !== d
+  ) {
+    return null;
+  }
+  return (
+    String(y) +
+    "-" +
+    String(m).padStart(2, "0") +
+    "-" +
+    String(d).padStart(2, "0")
+  );
 }
 
 function extractYouTubeId(url: string): string | null {
@@ -153,22 +181,137 @@ const LABEL_CLASS =
 
 const HEADER_TOP_STYLE: React.CSSProperties = {
   background:
-    "linear-gradient(to bottom, rgba(140, 192, 235, 0.94) 0%, rgba(140, 192, 235, 0.78) 52%, rgba(140, 192, 235, 0.42) 76%, rgba(140, 192, 235, 0) 100%)",
+    "linear-gradient(180deg, rgba(140, 192, 235, 0.56) 0%, rgba(140, 192, 235, 0.28) 58%, rgba(140, 192, 235, 0) 100%)",
+  backdropFilter: "blur(4px)",
+  WebkitBackdropFilter: "blur(4px)",
   maskImage:
-    "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)",
+    "linear-gradient(to bottom, black 0%, black 60%, transparent 100%)",
   WebkitMaskImage:
-    "linear-gradient(to bottom, black 0%, black 65%, transparent 100%)",
+    "linear-gradient(to bottom, black 0%, black 60%, transparent 100%)",
 };
 
 const HEADER_SCROLLED_STYLE: React.CSSProperties = {
   background:
-    "linear-gradient(to bottom, #74B2E3 0%, #99C8EE 55%, #D3E7F7 100%)",
+    "linear-gradient(180deg, rgba(128, 184, 230, 0.72) 0%, rgba(176, 212, 242, 0.60) 56%, rgba(226, 240, 251, 0.48) 100%)",
+  backdropFilter: "blur(24px) saturate(180%)",
+  WebkitBackdropFilter: "blur(24px) saturate(180%)",
 };
 
 const FOOTER_GRADIENT_STYLE: React.CSSProperties = {
   background:
     "linear-gradient(to top, rgba(140, 192, 235, 0.92) 0%, rgba(140, 192, 235, 0.65) 55%, rgba(140, 192, 235, 0) 100%)",
 };
+
+function DateInputDDMMYYYY({
+  value,
+  onChange,
+  label,
+}: {
+  value: string;
+  onChange: (ymd: string) => void;
+  label: string;
+}) {
+  const [display, setDisplay] = useState(() => formatDDMMYYYY(value));
+  const hiddenDateRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setDisplay(formatDDMMYYYY(value));
+  }, [value]);
+
+  const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+    let formatted = digits;
+    if (digits.length > 4) {
+      formatted =
+        digits.slice(0, 2) +
+        "/" +
+        digits.slice(2, 4) +
+        "/" +
+        digits.slice(4);
+    } else if (digits.length > 2) {
+      formatted = digits.slice(0, 2) + "/" + digits.slice(2);
+    }
+    setDisplay(formatted);
+    if (digits.length === 8) {
+      const parsed = parseDDMMYYYYtoYMD(formatted);
+      if (parsed) onChange(parsed);
+    } else if (digits.length === 0) {
+      onChange("");
+    }
+  };
+
+  const handleBlur = () => {
+    if (!display.trim()) {
+      onChange("");
+      return;
+    }
+    const parsed = parseDDMMYYYYtoYMD(display);
+    if (parsed) {
+      onChange(parsed);
+      setDisplay(formatDDMMYYYY(parsed));
+    } else {
+      setDisplay(formatDDMMYYYY(value));
+    }
+  };
+
+  const bukaKalender = () => {
+    const el = hiddenDateRef.current as
+      | (HTMLInputElement & { showPicker?: () => void })
+      | null;
+    if (!el) return;
+    try {
+      if (typeof el.showPicker === "function") {
+        el.showPicker();
+        return;
+      }
+    } catch {
+      // fallback ke focus & click
+    }
+    el.focus();
+    el.click();
+  };
+
+  return (
+    <div>
+      <label className={LABEL_CLASS}>{label}</label>
+      <div className="relative flex items-center">
+        <input
+          type="text"
+          inputMode="numeric"
+          placeholder="dd/mm/yyyy"
+          maxLength={10}
+          value={display}
+          onChange={handleTextChange}
+          onBlur={handleBlur}
+          className={INPUT_CLASS + " pr-10 font-mono font-semibold"}
+        />
+        <button
+          type="button"
+          onClick={bukaKalender}
+          aria-label={"Pilih " + label.toLowerCase()}
+          title="Buka kalender"
+          className="absolute right-2 p-1.5 rounded-lg text-[#1B5E94] hover:bg-[#8CC0EB]/25 transition cursor-pointer"
+        >
+          <Calendar className="w-4 h-4" />
+        </button>
+        <input
+          ref={hiddenDateRef}
+          type="date"
+          tabIndex={-1}
+          aria-hidden="true"
+          value={value}
+          style={{ colorScheme: "light" }}
+          onChange={(e) => {
+            const val = e.target.value;
+            onChange(val);
+            setDisplay(formatDDMMYYYY(val));
+          }}
+          className="absolute right-0 bottom-0 w-9 h-full opacity-0 pointer-events-none"
+        />
+      </div>
+    </div>
+  );
+}
 
 export default function AdminMasjidPage() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -211,6 +354,12 @@ export default function AdminMasjidPage() {
 
   const [teksRun, setTeksRun] = useState("");
   const [savingRun, setSavingRun] = useState(false);
+  const [reorderingRun, setReorderingRun] = useState(false);
+  const [dragRunIndex, setDragRunIndex] = useState<number | null>(null);
+  const [dragOverRunIndex, setDragOverRunIndex] = useState<number | null>(null);
+  const dragRunIndexRef = useRef<number | null>(null);
+  const dragOverRunIndexRef = useRef<number | null>(null);
+  const runningRowRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [judulMedia, setJudulMedia] = useState("");
   const [tipeMedia, setTipeMedia] = useState<"gambar" | "youtube">("gambar");
@@ -228,6 +377,10 @@ export default function AdminMasjidPage() {
   // Filter Riwayat Transaksi Kas (default: Pemasukan bulan berjalan)
   const [filterJenis, setFilterJenis] = useState<FilterJenisKas>("pemasukan");
   const [filterMode, setFilterMode] = useState<FilterModeWaktu>("bulan");
+  const [openFilterPopover, setOpenFilterPopover] =
+    useState<FilterModeWaktu | null>(null);
+  const filterPopoverRef = useRef<HTMLDivElement | null>(null);
+
   const [filterBulan, setFilterBulan] = useState<number>(
     () => new Date().getMonth() + 1
   );
@@ -320,11 +473,11 @@ export default function AdminMasjidPage() {
         ? filterTglDari
         : filterTglSampai;
     if (dari && sampai) {
-      if (dari === sampai) return formatTanggalPendek(dari);
-      return formatTanggalPendek(dari) + " – " + formatTanggalPendek(sampai);
+      if (dari === sampai) return formatDDMMYYYY(dari);
+      return formatDDMMYYYY(dari) + " – " + formatDDMMYYYY(sampai);
     }
-    if (dari) return "Sejak " + formatTanggalPendek(dari);
-    if (sampai) return "Hingga " + formatTanggalPendek(sampai);
+    if (dari) return "Sejak " + formatDDMMYYYY(dari);
+    if (sampai) return "Hingga " + formatDDMMYYYY(sampai);
     return "Pilih rentang tanggal";
   }, [filterMode, filterBulan, filterTahun, filterTglDari, filterTglSampai]);
 
@@ -404,6 +557,27 @@ export default function AdminMasjidPage() {
     };
   }, [menuOpen]);
 
+  useEffect(() => {
+    if (!openFilterPopover) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        filterPopoverRef.current &&
+        !filterPopoverRef.current.contains(e.target as Node)
+      ) {
+        setOpenFilterPopover(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenFilterPopover(null);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openFilterPopover]);
+
   const fetchSemua = useCallback(async () => {
     const [resSet, resRun, resMed, resKas] = await Promise.all([
       supabase.from("pengaturan_masjid").select("*").eq("id", 1).single(),
@@ -440,7 +614,17 @@ export default function AdminMasjidPage() {
   const pilihMenu = (id: AdminTab) => {
     setTab(id);
     setMenuOpen(false);
+    setOpenFilterPopover(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleKlikModePeriode = (mode: FilterModeWaktu) => {
+    if (openFilterPopover === mode) {
+      setOpenFilterPopover(null);
+    } else {
+      setFilterMode(mode);
+      setOpenFilterPopover(mode);
+    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -510,9 +694,14 @@ export default function AdminMasjidPage() {
     if (!teksRun.trim()) return;
     setSavingRun(true);
     try {
+      const urutanBaru =
+        runningList.reduce(
+          (max, item) => Math.max(max, Number(item.urutan) || 0),
+          0
+        ) + 1;
       const { error } = await supabase
         .from("running_text")
-        .insert({ teks: teksRun.trim(), urutan: runningList.length + 1 });
+        .insert({ teks: teksRun.trim(), urutan: urutanBaru });
       if (error) {
         tampilkanNotif("Gagal menambah teks berjalan: " + error.message, "error");
       } else {
@@ -522,6 +711,126 @@ export default function AdminMasjidPage() {
       }
     } finally {
       setSavingRun(false);
+    }
+  };
+
+  const simpanUrutanRunning = async (listBaru: RunningText[]) => {
+    const listDenganUrutan = listBaru.map((item, idx) => ({
+      ...item,
+      urutan: idx + 1,
+    }));
+    setRunningList(listDenganUrutan);
+    setReorderingRun(true);
+    try {
+      const results = await Promise.all(
+        listDenganUrutan.map((item) =>
+          supabase
+            .from("running_text")
+            .update({ urutan: item.urutan })
+            .eq("id", item.id)
+        )
+      );
+      const adaError = results.find((r) => r.error);
+      if (adaError?.error) {
+        tampilkanNotif(
+          "Gagal menyimpan urutan running text: " + adaError.error.message,
+          "error"
+        );
+        fetchSemua();
+      } else {
+        tampilkanNotif(
+          "Urutan running text diperbarui & tersinkron ke layar TV."
+        );
+      }
+    } finally {
+      setReorderingRun(false);
+    }
+  };
+
+  const geserRunningItem = (fromIdx: number, toIdx: number) => {
+    if (
+      reorderingRun ||
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= runningList.length ||
+      toIdx >= runningList.length
+    ) {
+      return;
+    }
+    const baru = [...runningList];
+    const [dipindah] = baru.splice(fromIdx, 1);
+    baru.splice(toIdx, 0, dipindah);
+    simpanUrutanRunning(baru);
+  };
+
+  const handleRunningPointerDown = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    idx: number
+  ) => {
+    if (reorderingRun || runningList.length <= 1) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    dragRunIndexRef.current = idx;
+    dragOverRunIndexRef.current = idx;
+    setDragRunIndex(idx);
+    setDragOverRunIndex(idx);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // abaikan jika tidak didukung
+    }
+  };
+
+  const handleRunningPointerMove = (
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    if (dragRunIndexRef.current === null) return;
+    const y = e.clientY;
+    let target = dragOverRunIndexRef.current ?? dragRunIndexRef.current;
+
+    for (let i = 0; i < runningList.length; i++) {
+      const el = runningRowRefs.current[i];
+      if (!el) continue;
+      const rect = el.getBoundingClientRect();
+      if (i === 0 && y < rect.top) {
+        target = 0;
+        break;
+      }
+      if (y >= rect.top && y <= rect.bottom) {
+        target = i;
+        break;
+      }
+      if (i === runningList.length - 1 && y > rect.bottom) {
+        target = runningList.length - 1;
+      }
+    }
+
+    if (target !== dragOverRunIndexRef.current) {
+      dragOverRunIndexRef.current = target;
+      setDragOverRunIndex(target);
+    }
+  };
+
+  const akhiriDragRunning = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    batalkan: boolean
+  ) => {
+    const from = dragRunIndexRef.current;
+    const to = dragOverRunIndexRef.current;
+    dragRunIndexRef.current = null;
+    dragOverRunIndexRef.current = null;
+    setDragRunIndex(null);
+    setDragOverRunIndex(null);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // abaikan jika tidak didukung
+    }
+    if (!batalkan && from !== null && to !== null && from !== to) {
+      geserRunningItem(from, to);
     }
   };
 
@@ -794,42 +1103,60 @@ export default function AdminMasjidPage() {
         className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
       />
 
-      {/* HEADER FULL WIDTH, FIXED — GRADASI HALUS DI ATAS, SOLID BERGRADASI SAAT SCROLL */}
+      {/* HEADER — DYNAMIC FROSTED GLASS / STICKY GLASSMORPHISM NAVBAR */}
       <header
         className={
           "fixed top-0 inset-x-0 z-40 " +
           (isScrolled ? "pointer-events-auto" : "pointer-events-none")
         }
       >
-        {/* Lapisan 1: Gradasi transparan & blur saat posisi di atas */}
+        {/* Lapisan 1: Gradasi transparan & blur lembut saat posisi paling atas */}
         <div
           aria-hidden="true"
           className={
-            "absolute inset-x-0 top-0 -bottom-6 sm:-bottom-8 backdrop-blur-xl pointer-events-none transition-opacity duration-300 " +
+            "absolute inset-x-0 top-0 -bottom-6 sm:-bottom-8 pointer-events-none transition-opacity duration-300 ease-out " +
             (isScrolled ? "opacity-0" : "opacity-100")
           }
           style={HEADER_TOP_STYLE}
         />
-        {/* Lapisan 2: Gradasi solid 100% (opaque) saat halaman di-scroll ke bawah */}
+        {/* Lapisan 2: Frosted glass transparan bergradasi dengan blur kuat saat discroll */}
         <div
           aria-hidden="true"
           className={
-            "absolute inset-0 border-b border-[#4688BD]/30 shadow-md pointer-events-none transition-opacity duration-300 " +
+            "absolute inset-0 border-b border-white/50 shadow-[0_8px_30px_rgba(11,37,69,0.12)] pointer-events-none transition-opacity duration-300 ease-out " +
             (isScrolled ? "opacity-100" : "opacity-0")
           }
           style={HEADER_SCROLLED_STYLE}
         />
 
         <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
-          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0">
+            {/* HAMBURGER BUTTON TANPA KOTAKAN — MENYATU DENGAN HEADER */}
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Buka menu navigasi"
               aria-expanded={menuOpen}
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/80 hover:bg-white border border-[#4688BD]/40 text-[#0B2545] flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
+              className="group w-10 h-10 -ml-1 rounded-full text-[#0B2545] hover:bg-[#0B2545]/8 active:bg-[#0B2545]/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E94]/40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
-              <Menu className="w-5 h-5" />
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.25"
+                strokeLinecap="round"
+                className="w-6 h-6"
+              >
+                <line x1="3.5" y1="6.5" x2="20.5" y2="6.5" />
+                <line
+                  x1="3.5"
+                  y1="12"
+                  x2="16.5"
+                  y2="12"
+                  className="transition-all duration-200 group-hover:translate-x-[1.5px]"
+                />
+                <line x1="3.5" y1="17.5" x2="20.5" y2="17.5" />
+              </svg>
             </button>
 
             <button
@@ -877,7 +1204,7 @@ export default function AdminMasjidPage() {
               onClick={handleLogout}
               title="Keluar"
               aria-label="Keluar"
-              className="inline-flex items-center justify-center gap-1.5 bg-white/85 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] w-9 h-9 sm:w-auto sm:h-10 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] w-9 h-9 sm:w-auto sm:h-10 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer backdrop-blur-sm"
             >
               <LogOut className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Keluar</span>
@@ -903,26 +1230,34 @@ export default function AdminMasjidPage() {
         aria-hidden={!menuOpen}
         className={
           "fixed inset-y-0 left-0 z-[60] w-[18rem] sm:w-80 max-w-[85vw] bg-[#F8F7EE]/95 backdrop-blur-xl border-r border-[#8CC0EB] shadow-2xl flex flex-col transition-transform duration-300 ease-out " +
-          (menuOpen ? "translate-x-0" : "-translate-x-full")
+          (menuOpen
+            ? "translate-x-0 pointer-events-auto"
+            : "-translate-x-full pointer-events-none")
         }
       >
-        <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-4 sm:px-5 pt-4 pb-4 flex items-center justify-between gap-2.5 border-b border-[#8CC0EB]/40">
-          <div className="flex items-center min-w-0 flex-1">
-            <img
-              src="/logo-masjid.png"
-              alt="Logo Masjid Asy-Syifa'"
-              className="h-10 sm:h-11 max-w-full w-auto object-contain object-left mix-blend-multiply"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => setMenuOpen(false)}
-            tabIndex={menuOpen ? 0 : -1}
-            aria-label="Tutup menu navigasi"
-            className="w-9 h-9 rounded-xl bg-white/80 hover:bg-white border border-[#8CC0EB]/70 text-[#0B2545] flex items-center justify-center transition cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+        {/* TONJOLAN TANDA < DI SAMPING KANAN MENU UNTUK MENYEMBUNYIKAN */}
+        <button
+          type="button"
+          onClick={() => setMenuOpen(false)}
+          tabIndex={menuOpen ? 0 : -1}
+          aria-label="Sembunyikan menu navigasi"
+          title="Sembunyikan menu"
+          className={
+            "absolute -right-8 top-1/2 -translate-y-1/2 w-8 h-16 rounded-r-2xl bg-[#F8F7EE]/95 backdrop-blur-xl border border-l-0 border-[#8CC0EB] shadow-[6px_0_20px_rgba(11,37,69,0.16)] text-[#1B5E94] hover:text-[#0B2545] hover:bg-white flex items-center justify-center transition-all duration-200 cursor-pointer " +
+            (menuOpen
+              ? "opacity-100 pointer-events-auto"
+              : "opacity-0 pointer-events-none")
+          }
+        >
+          <ChevronLeft className="w-5 h-5" strokeWidth={2.5} />
+        </button>
+
+        <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-4 sm:px-5 pt-4 pb-4 flex items-center border-b border-[#8CC0EB]/40">
+          <img
+            src="/logo-masjid.png"
+            alt="Logo Masjid Asy-Syifa'"
+            className="h-10 sm:h-11 max-w-full w-auto object-contain object-left mix-blend-multiply"
+          />
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
@@ -1022,8 +1357,8 @@ export default function AdminMasjidPage() {
         </div>
       )}
 
-      {/* KONTEN UTAMA FULL WIDTH */}
-      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
+      {/* KONTEN UTAMA FULL WIDTH (z-20 agar popover filter selalu di atas footer) */}
+      <main className="relative z-20 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
         {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
         {tab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
@@ -1475,9 +1810,9 @@ export default function AdminMasjidPage() {
               </div>
             </form>
 
-            {/* RIWAYAT TRANSAKSI KAS DENGAN FILTER JENIS & RENTANG WAKTU */}
-            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md overflow-hidden">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
+            {/* RIWAYAT TRANSAKSI KAS (tanpa overflow-hidden agar dropdown periode tidak terpotong) */}
+            <div className="relative bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md">
+              <div className="px-4 sm:px-5 py-3.5 rounded-t-2xl border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h3
                     className="text-sm sm:text-base font-bold text-[#0B2545]"
@@ -1500,10 +1835,10 @@ export default function AdminMasjidPage() {
                 </span>
               </div>
 
-              {/* TOOLBAR FILTER JENIS & FILTER PERIODE (INPUT WAKTU DI BAWAH FILTER PERIODE) */}
-              <div className="p-4 sm:px-5 bg-[#F0EFE0]/65 border-b border-[#0B2545]/10">
-                <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                  {/* Kiri: Pilihan Jenis Riwayat (Pemasukan / Pengeluaran) */}
+              {/* TOOLBAR SEJAJAR: JENIS RIWAYAT (KIRI) & CONDITIONAL DATE FILTER (KANAN) */}
+              <div className="px-4 sm:px-5 py-3.5 bg-[#F0EFE0]/65 border-b border-[#0B2545]/10">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
+                  {/* Kiri: Jenis Riwayat */}
                   <div className="space-y-1.5 shrink-0">
                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
                       <Filter className="w-3.5 h-3.5 text-[#1B5E94]" />
@@ -1539,125 +1874,155 @@ export default function AdminMasjidPage() {
                     </div>
                   </div>
 
-                  {/* Kanan: Filter Periode + Input Filter Waktu tepat di bawahnya */}
-                  <div className="flex flex-col gap-3 w-full lg:w-auto lg:min-w-[24rem] lg:max-w-[30rem]">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
-                        <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
-                        Filter Periode
-                      </div>
-                      <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
-                        {(
-                          [
-                            { id: "tanggal", label: "Tanggal" },
-                            { id: "bulan", label: "Bulan" },
-                            { id: "tahun", label: "Tahun" },
-                          ] as const
-                        ).map((mode) => (
+                  {/* Kanan: Filter Periode dengan Dynamic Conditional Popover */}
+                  <div
+                    ref={filterPopoverRef}
+                    className="relative space-y-1.5 shrink-0"
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                      <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
+                      Filter Periode
+                    </div>
+                    <div className="inline-flex w-full sm:w-auto p-1 rounded-xl bg-white/85 border border-[#8CC0EB]/80 gap-1">
+                      {(
+                        [
+                          { id: "tanggal", label: "Tanggal" },
+                          { id: "bulan", label: "Bulan" },
+                          { id: "tahun", label: "Tahun" },
+                        ] as const
+                      ).map((mode) => {
+                        const isModeAktif = filterMode === mode.id;
+                        const isPopoverOpen = openFilterPopover === mode.id;
+                        return (
                           <button
                             key={mode.id}
                             type="button"
-                            onClick={() => setFilterMode(mode.id)}
+                            aria-expanded={isPopoverOpen}
+                            onClick={() => handleKlikModePeriode(mode.id)}
                             className={
-                              "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer " +
-                              (filterMode === mode.id
+                              "flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1 " +
+                              (isModeAktif
                                 ? "bg-[#1B5E94] text-white shadow-sm"
                                 : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25")
                             }
                           >
-                            {mode.label}
+                            <span>{mode.label}</span>
+                            <ChevronDown
+                              className={
+                                "w-3.5 h-3.5 shrink-0 transition-transform duration-200 " +
+                                (isPopoverOpen ? "rotate-180" : "")
+                              }
+                            />
                           </button>
-                        ))}
-                      </div>
+                        );
+                      })}
                     </div>
 
-                    {/* Input Filter Waktu Sesuai Mode */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-                      {filterMode === "tanggal" && (
-                        <>
-                          <div>
-                            <label className={LABEL_CLASS}>Dari Tanggal</label>
-                            <input
-                              type="date"
-                              value={filterTglDari}
-                              onChange={(e) => setFilterTglDari(e.target.value)}
-                              className={INPUT_CLASS}
-                            />
-                          </div>
-                          <div>
-                            <label className={LABEL_CLASS}>Sampai Tanggal</label>
-                            <input
-                              type="date"
-                              value={filterTglSampai}
-                              onChange={(e) =>
-                                setFilterTglSampai(e.target.value)
-                              }
-                              className={INPUT_CLASS}
-                            />
-                          </div>
-                        </>
-                      )}
+                    {/* POPOVER CONDITIONAL DATE / MONTH / YEAR PICKER */}
+                    {openFilterPopover && (
+                      <div className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 z-30 w-full sm:w-[22rem] bg-[#FDFCF7]/98 backdrop-blur-xl border border-[#8CC0EB] rounded-2xl shadow-2xl p-4 space-y-3.5">
+                        {openFilterPopover === "tanggal" && (
+                          <>
+                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                              Rentang Tanggal (dd/mm/yyyy)
+                            </div>
+                            <div className="space-y-3">
+                              <DateInputDDMMYYYY
+                                label="Dari Tanggal"
+                                value={filterTglDari}
+                                onChange={setFilterTglDari}
+                              />
+                              <DateInputDDMMYYYY
+                                label="Sampai Tanggal"
+                                value={filterTglSampai}
+                                onChange={setFilterTglSampai}
+                              />
+                            </div>
+                          </>
+                        )}
 
-                      {filterMode === "bulan" && (
-                        <>
-                          <div>
-                            <label className={LABEL_CLASS}>Bulan</label>
-                            <select
-                              value={filterBulan}
-                              onChange={(e) =>
-                                setFilterBulan(Number(e.target.value))
-                              }
-                              className={INPUT_CLASS}
-                            >
-                              {NAMA_BULAN.map((nama, idx) => (
-                                <option key={nama} value={idx + 1}>
-                                  {nama}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className={LABEL_CLASS}>Tahun</label>
-                            <select
-                              value={filterTahun}
-                              onChange={(e) =>
-                                setFilterTahun(Number(e.target.value))
-                              }
-                              className={INPUT_CLASS}
-                            >
-                              {daftarTahun.map((th) => (
-                                <option key={th} value={th}>
-                                  {th}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </>
-                      )}
+                        {openFilterPopover === "bulan" && (
+                          <>
+                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                              Pilih Bulan &amp; Tahun
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className={LABEL_CLASS}>Bulan</label>
+                                <select
+                                  value={filterBulan}
+                                  onChange={(e) =>
+                                    setFilterBulan(Number(e.target.value))
+                                  }
+                                  className={INPUT_CLASS}
+                                >
+                                  {NAMA_BULAN.map((nama, idx) => (
+                                    <option key={nama} value={idx + 1}>
+                                      {nama}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className={LABEL_CLASS}>Tahun</label>
+                                <select
+                                  value={filterTahun}
+                                  onChange={(e) =>
+                                    setFilterTahun(Number(e.target.value))
+                                  }
+                                  className={INPUT_CLASS}
+                                >
+                                  {daftarTahun.map((th) => (
+                                    <option key={th} value={th}>
+                                      {th}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+                          </>
+                        )}
 
-                      {filterMode === "tahun" && (
-                        <div className="sm:col-span-2 sm:max-w-[14rem]">
-                          <label className={LABEL_CLASS}>Tahun</label>
-                          <select
-                            value={filterTahun}
-                            onChange={(e) =>
-                              setFilterTahun(Number(e.target.value))
-                            }
-                            className={INPUT_CLASS}
+                        {openFilterPopover === "tahun" && (
+                          <>
+                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                              Pilih Tahun
+                            </div>
+                            <div>
+                              <label className={LABEL_CLASS}>Tahun</label>
+                              <select
+                                value={filterTahun}
+                                onChange={(e) =>
+                                  setFilterTahun(Number(e.target.value))
+                                }
+                                className={INPUT_CLASS}
+                              >
+                                {daftarTahun.map((th) => (
+                                  <option key={th} value={th}>
+                                    {th}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </>
+                        )}
+
+                        <div className="pt-2 border-t border-[#0B2545]/10 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setOpenFilterPopover(null)}
+                            className="px-4 py-1.5 rounded-lg bg-[#1B5E94] hover:bg-[#144770] text-white text-xs font-bold transition cursor-pointer"
                           >
-                            {daftarTahun.map((th) => (
-                              <option key={th} value={th}>
-                                {th}
-                              </option>
-                            ))}
-                          </select>
+                            Selesai
+                          </button>
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
+              {/* LANGSUNG TABEL / KARTU RINCIAN RIWAYAT TRANSAKSI KAS */}
               {kasTerfilter.length === 0 ? (
                 <div className="px-4 py-10 text-center text-sm text-[#334E68]">
                   Belum ada transaksi{" "}
@@ -1841,9 +2206,9 @@ export default function AdminMasjidPage() {
                 </>
               )}
 
-              {/* TOTAL HASIL FILTER (DI BAGIAN PALING BAWAH DI BAWAH RINCIAN TRANSAKSI) */}
-              <div className="px-4 sm:px-5 py-4 bg-[#F0EFE0]/70 border-t border-[#0B2545]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="text-xs sm:text-sm font-semibold text-[#334E68]">
+              {/* TOTAL HASIL FILTER (DI SMARTPHONE: RINGKASAN TRANSAKSI DI PALING BAWAH DI BAWAH TOTAL) */}
+              <div className="px-4 sm:px-5 py-4 rounded-b-2xl bg-[#F0EFE0]/70 border-t border-[#0B2545]/10 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="text-xs sm:text-sm font-semibold text-[#334E68] text-center sm:text-left">
                   Ringkasan {kasTerfilter.length} transaksi{" "}
                   <strong className="text-[#0B2545]">
                     {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
@@ -2117,17 +2482,22 @@ export default function AdminMasjidPage() {
             </form>
 
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl overflow-hidden shadow-md">
-              <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex items-center justify-between gap-2">
-                <h3
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
-                  Daftar Teks Berjalan Aktif
-                </h3>
-                <span className="text-xs font-semibold text-[#334E68]">
-                  {runningList.length} item
+              <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h3
+                    className="text-sm sm:text-base font-bold text-[#0B2545]"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    Daftar Teks Berjalan Aktif
+                  </h3>
+                  <p className="text-[11px] sm:text-xs font-medium text-[#334E68]">
+                    Geser ikon pegangan atau gunakan panah untuk mengatur urutan tampil (pertama, kedua, ketiga, dst.) di layar TV.
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-[#1B5E94] bg-[#4688BD]/15 px-2.5 py-1 rounded-full shrink-0 tabular-nums">
+                  {reorderingRun ? "Menyimpan..." : runningList.length + " item"}
                 </span>
               </div>
 
@@ -2137,32 +2507,93 @@ export default function AdminMasjidPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-[#0B2545]/10">
-                  {runningList.map((r, idx) => (
-                    <div
-                      key={r.id}
-                      className="px-4 sm:px-5 py-3.5 flex items-start sm:items-center justify-between gap-3 sm:gap-4 hover:bg-[#F0EFE0]/60 transition"
-                    >
-                      <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                        <span className="w-7 h-7 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums mt-0.5 sm:mt-0">
-                          {idx + 1}
-                        </span>
-                        <span className="text-sm font-medium text-[#0B2545] break-words min-w-0 leading-snug">
-                          {r.teks}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        title="Hapus teks berjalan"
-                        aria-label="Hapus teks berjalan"
-                        onClick={() =>
-                          hapusBaris("running_text", r.id, "running text")
+                  {runningList.map((r, idx) => {
+                    const sedangDiseret = dragRunIndex === idx;
+                    const jadiTarget =
+                      dragOverRunIndex === idx &&
+                      dragRunIndex !== null &&
+                      dragRunIndex !== idx;
+                    return (
+                      <div
+                        key={r.id}
+                        ref={(el) => {
+                          runningRowRefs.current[idx] = el;
+                        }}
+                        className={
+                          "px-3 sm:px-5 py-3.5 flex items-center justify-between gap-2 sm:gap-3 transition-all " +
+                          (sedangDiseret
+                            ? "bg-[#E6F1FA]/90 opacity-65 scale-[0.99] shadow-inner"
+                            : jadiTarget
+                            ? "bg-[#8CC0EB]/25 ring-2 ring-inset ring-[#1B5E94]"
+                            : "hover:bg-[#F0EFE0]/60")
                         }
-                        className="p-1.5 rounded-lg text-[#D85F2A] hover:bg-[#FFF7ED] transition cursor-pointer shrink-0"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            disabled={reorderingRun || runningList.length <= 1}
+                            onPointerDown={(e) => handleRunningPointerDown(e, idx)}
+                            onPointerMove={handleRunningPointerMove}
+                            onPointerUp={(e) => akhiriDragRunning(e, false)}
+                            onPointerCancel={(e) => akhiriDragRunning(e, true)}
+                            title="Geser untuk mengubah urutan"
+                            aria-label={"Geser urutan running text " + (idx + 1)}
+                            className="p-1.5 -ml-1 rounded-lg text-[#4688BD] hover:text-[#1B5E94] hover:bg-[#8CC0EB]/25 disabled:opacity-30 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+                          >
+                            <GripVertical className="w-5 h-5" />
+                          </button>
+
+                          <span
+                            aria-label={"Urutan " + (idx + 1)}
+                            title={"Urutan " + (idx + 1)}
+                            className="w-7 h-7 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums"
+                          >
+                            {idx + 1}
+                          </span>
+
+                          <span className="text-sm font-medium text-[#0B2545] break-words min-w-0 leading-snug">
+                            {r.teks}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={reorderingRun || idx === 0}
+                            onClick={() => geserRunningItem(idx, idx - 1)}
+                            title="Geser ke atas"
+                            aria-label="Geser ke atas"
+                            className="p-1.5 rounded-lg text-[#1B5E94] hover:bg-[#8CC0EB]/25 disabled:opacity-30 transition cursor-pointer"
+                          >
+                            <ChevronUp className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              reorderingRun || idx === runningList.length - 1
+                            }
+                            onClick={() => geserRunningItem(idx, idx + 1)}
+                            title="Geser ke bawah"
+                            aria-label="Geser ke bawah"
+                            className="p-1.5 rounded-lg text-[#1B5E94] hover:bg-[#8CC0EB]/25 disabled:opacity-30 transition cursor-pointer"
+                          >
+                            <ChevronDown className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Hapus teks berjalan"
+                            aria-label="Hapus teks berjalan"
+                            onClick={() =>
+                              hapusBaris("running_text", r.id, "running text")
+                            }
+                            className="p-1.5 rounded-lg text-[#D85F2A] hover:bg-[#FFF7ED] transition cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
