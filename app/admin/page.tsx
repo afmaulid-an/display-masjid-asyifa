@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { createClient } from "@supabase/supabase-js";
 import {
   supabase,
   PengaturanMasjid,
@@ -43,6 +44,12 @@ import {
   Mail,
   Calendar,
   Filter,
+  UserPlus,
+  Eye,
+  EyeOff,
+  X,
+  ShieldCheck,
+  User,
 } from "lucide-react";
 
 type AdminTab = "ringkasan" | "pengaturan" | "kas" | "media" | "running";
@@ -58,6 +65,8 @@ type NotifState = {
   teks: string;
   tipe: "sukses" | "error";
 } | null;
+
+const SUPER_ADMIN_EMAIL = "adminmasjid@rsml.com";
 
 const NAMA_BULAN = [
   "Januari",
@@ -325,8 +334,27 @@ export default function AdminMasjidPage() {
 
   const [tab, setTab] = useState<AdminTab>("ringkasan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [displayMenuOpen, setDisplayMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [tanggalHariIniText, setTanggalHariIniText] = useState("");
+
+  // Dropdown segitiga bawah di navbar kanan
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // Modal Tambah User (khusus adminmasjid@rsml.com)
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
+  const [newUserName, setNewUserName] = useState("");
+  const [newUserEmail, setNewUserEmail] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserConfirm, setNewUserConfirm] = useState("");
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [addingUser, setAddingUser] = useState(false);
+  const [addUserMsg, setAddUserMsg] = useState<NotifState>(null);
+
+  const isSuperAdmin =
+    (userEmail || "").trim().toLowerCase() === SUPER_ADMIN_EMAIL;
+  const activeTab: AdminTab = isSuperAdmin ? tab : "ringkasan";
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
     id: 1,
@@ -544,18 +572,21 @@ export default function AdminMasjidPage() {
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !showAddUserModal) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        if (showAddUserModal) setShowAddUserModal(false);
+        else if (menuOpen) setMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, showAddUserModal]);
 
   useEffect(() => {
     if (!openFilterPopover) return;
@@ -577,6 +608,27 @@ export default function AdminMasjidPage() {
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [openFilterPopover]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(e.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const fetchSemua = useCallback(async () => {
     const [resSet, resRun, resMed, resKas] = await Promise.all([
@@ -606,14 +658,20 @@ export default function AdminMasjidPage() {
       if (data.session?.user?.email) {
         setUserEmail(data.session.user.email);
         setTab("ringkasan");
+        setDisplayMenuOpen(false);
         fetchSemua();
       }
     });
   }, [fetchSemua]);
 
   const pilihMenu = (id: AdminTab) => {
+    if (!isSuperAdmin && id !== "ringkasan") return;
     setTab(id);
+    if (id === "pengaturan" || id === "media" || id === "running") {
+      setDisplayMenuOpen(true);
+    }
     setMenuOpen(false);
+    setAccountMenuOpen(false);
     setOpenFilterPopover(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -633,7 +691,7 @@ export default function AdminMasjidPage() {
     setLoggingIn(true);
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: emailInput,
+        email: emailInput.trim(),
         password: passwordInput,
       });
       if (error) {
@@ -641,7 +699,10 @@ export default function AdminMasjidPage() {
       } else if (data.user?.email) {
         setUserEmail(data.user.email);
         setTab("ringkasan");
+        setDisplayMenuOpen(false);
         setMenuOpen(false);
+        setAccountMenuOpen(false);
+        setShowAddUserModal(false);
         fetchSemua();
       }
     } finally {
@@ -652,12 +713,170 @@ export default function AdminMasjidPage() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setMenuOpen(false);
+    setAccountMenuOpen(false);
+    setShowAddUserModal(false);
+    setDisplayMenuOpen(false);
     setTab("ringkasan");
     setUserEmail(null);
   };
 
+  const bukaModalTambahUser = () => {
+    if (!isSuperAdmin) return;
+    setAccountMenuOpen(false);
+    setMenuOpen(false);
+    setAddUserMsg(null);
+    setNewUserName("");
+    setNewUserEmail("");
+    setNewUserPassword("");
+    setNewUserConfirm("");
+    setShowNewPwd(false);
+    setShowAddUserModal(true);
+  };
+
+  const handleTambahUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isSuperAdmin) return;
+    setAddUserMsg(null);
+
+    const emailBaru = newUserEmail.trim().toLowerCase();
+    if (!emailBaru || !emailBaru.includes("@")) {
+      setAddUserMsg({
+        teks: "Masukkan alamat email yang valid.",
+        tipe: "error",
+      });
+      return;
+    }
+    if (newUserPassword.length < 6) {
+      setAddUserMsg({
+        teks: "Kata sandi minimal 6 karakter.",
+        tipe: "error",
+      });
+      return;
+    }
+    if (newUserPassword !== newUserConfirm) {
+      setAddUserMsg({
+        teks: "Konfirmasi kata sandi tidak cocok.",
+        tipe: "error",
+      });
+      return;
+    }
+
+    setAddingUser(true);
+    try {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      const signupOptions = newUserName.trim()
+        ? { data: { full_name: newUserName.trim() } }
+        : undefined;
+
+      let resultData: {
+        user: {
+          identities?: unknown[];
+        } | null;
+        session: unknown;
+      } | null = null;
+      let resultError: { message: string } | null = null;
+
+      if (supabaseUrl && supabaseAnonKey) {
+        // Klien terisolasi tanpa persistSession agar sesi adminmasjid@rsml.com tidak tergantikan
+        const isolatedClient = createClient(supabaseUrl, supabaseAnonKey, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        });
+        const res = await isolatedClient.auth.signUp({
+          email: emailBaru,
+          password: newUserPassword,
+          options: signupOptions,
+        });
+        resultData = res.data;
+        resultError = res.error;
+      } else {
+        // Fallback jika nama environment variable berbeda di lib/supabase.ts
+        const { data: before } = await supabase.auth.getSession();
+        const adminSession = before.session;
+        const res = await supabase.auth.signUp({
+          email: emailBaru,
+          password: newUserPassword,
+          options: signupOptions,
+        });
+        resultData = res.data;
+        resultError = res.error;
+
+        if (adminSession?.access_token && adminSession?.refresh_token) {
+          const { data: after } = await supabase.auth.getSession();
+          if (after.session?.user?.email !== adminSession.user?.email) {
+            await supabase.auth.setSession({
+              access_token: adminSession.access_token,
+              refresh_token: adminSession.refresh_token,
+            });
+          }
+        }
+      }
+
+      if (resultError) {
+        const msg = resultError.message.toLowerCase();
+        if (msg.includes("already registered") || msg.includes("already exists")) {
+          setAddUserMsg({
+            teks: "Email " + emailBaru + " sudah terdaftar.",
+            tipe: "error",
+          });
+        } else if (msg.includes("signups not allowed") || msg.includes("disabled")) {
+          setAddUserMsg({
+            teks: "Pendaftaran user baru sedang dinonaktifkan di pengaturan Auth Supabase. Aktifkan di Authentication → Providers → Email atau tambahkan user langsung dari dashboard Supabase.",
+            tipe: "error",
+          });
+        } else {
+          setAddUserMsg({
+            teks: "Gagal menambahkan user: " + resultError.message,
+            tipe: "error",
+          });
+        }
+        return;
+      }
+
+      if (
+        resultData?.user &&
+        Array.isArray(resultData.user.identities) &&
+        resultData.user.identities.length === 0
+      ) {
+        setAddUserMsg({
+          teks: "Email " + emailBaru + " sudah terdaftar sebelumnya.",
+          tipe: "error",
+        });
+        return;
+      }
+
+      const perluVerifikasi = !resultData?.session;
+      setNewUserName("");
+      setNewUserEmail("");
+      setNewUserPassword("");
+      setNewUserConfirm("");
+      setAddUserMsg({
+        teks: perluVerifikasi
+          ? "Akun " +
+            emailBaru +
+            " berhasil dibuat. Minta pengguna membuka email verifikasi terlebih dahulu sebelum login."
+          : "Akun " +
+            emailBaru +
+            " berhasil dibuat dan siap digunakan untuk mengakses Dashboard Masjid.",
+        tipe: "sukses",
+      });
+      tampilkanNotif("User baru " + emailBaru + " berhasil ditambahkan.");
+    } catch {
+      setAddUserMsg({
+        teks: "Terjadi kesalahan saat menghubungi Supabase. Periksa koneksi internet Anda.",
+        tipe: "error",
+      });
+    } finally {
+      setAddingUser(false);
+    }
+  };
+
   const handleCariKota = async () => {
-    if (!keywordKota.trim()) return;
+    if (!isSuperAdmin || !keywordKota.trim()) return;
     setMencariKota(true);
     try {
       const res = await cariLokasiKHGT(keywordKota);
@@ -672,6 +891,7 @@ export default function AdminMasjidPage() {
 
   const simpanPengaturan = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSuperAdmin) return;
     setSavingSettings(true);
     try {
       const { error } = await supabase
@@ -691,7 +911,7 @@ export default function AdminMasjidPage() {
 
   const tambahRunning = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teksRun.trim()) return;
+    if (!isSuperAdmin || !teksRun.trim()) return;
     setSavingRun(true);
     try {
       const urutanBaru =
@@ -715,6 +935,7 @@ export default function AdminMasjidPage() {
   };
 
   const simpanUrutanRunning = async (listBaru: RunningText[]) => {
+    if (!isSuperAdmin) return;
     const listDenganUrutan = listBaru.map((item, idx) => ({
       ...item,
       urutan: idx + 1,
@@ -749,6 +970,7 @@ export default function AdminMasjidPage() {
 
   const geserRunningItem = (fromIdx: number, toIdx: number) => {
     if (
+      !isSuperAdmin ||
       reorderingRun ||
       fromIdx === toIdx ||
       fromIdx < 0 ||
@@ -768,7 +990,7 @@ export default function AdminMasjidPage() {
     e: React.PointerEvent<HTMLButtonElement>,
     idx: number
   ) => {
-    if (reorderingRun || runningList.length <= 1) return;
+    if (!isSuperAdmin || reorderingRun || runningList.length <= 1) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     dragRunIndexRef.current = idx;
@@ -836,7 +1058,7 @@ export default function AdminMasjidPage() {
 
   const tambahMedia = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!judulMedia.trim()) return;
+    if (!isSuperAdmin || !judulMedia.trim()) return;
     if (tipeMedia === "gambar" && !filePoster) {
       tampilkanNotif("Silakan pilih file gambar terlebih dahulu.", "error");
       return;
@@ -885,7 +1107,7 @@ export default function AdminMasjidPage() {
 
   const tambahKas = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nominalKas || Number(nominalKas) <= 0) return;
+    if (!isSuperAdmin || !nominalKas || Number(nominalKas) <= 0) return;
     setSavingKas(true);
     try {
       const { error } = await supabase.from("transaksi_kas").insert({
@@ -934,6 +1156,7 @@ export default function AdminMasjidPage() {
     id: string | number,
     label: string
   ) => {
+    if (!isSuperAdmin) return;
     if (!window.confirm("Yakin ingin menghapus " + label + " ini?")) return;
     const { error } = await supabase.from(tabel).delete().eq("id", id);
     if (error) {
@@ -973,7 +1196,7 @@ export default function AdminMasjidPage() {
                 Panel Administrator
               </span>
               <p className="text-xs sm:text-sm text-[#334E68] mt-2">
-                Masuk dengan akun Takmir untuk mengelola layar TV Masjid Asy-Syifa&apos; Lamongan.
+                Masuk dengan akun Takmir untuk mengakses Dashboard Masjid Asy-Syifa&apos; Lamongan.
               </p>
             </div>
 
@@ -1042,7 +1265,8 @@ export default function AdminMasjidPage() {
     );
   }
 
-  const daftarMenu: {
+  /* KONFIGURASI STRUKTUR MENU SIDEBAR */
+  const subMenuDisplay: {
     id: AdminTab;
     label: string;
     deskripsi: string;
@@ -1050,25 +1274,11 @@ export default function AdminMasjidPage() {
     count: number | null;
   }[] = [
     {
-      id: "ringkasan",
-      label: "Ringkasan Kas",
-      deskripsi: "Saldo, grafik & rincian kategori",
-      icon: LayoutDashboard,
-      count: null,
-    },
-    {
       id: "pengaturan",
       label: "Identitas & KHGT",
       deskripsi: "Profil masjid, koordinat & iqomah",
       icon: Settings,
       count: null,
-    },
-    {
-      id: "kas",
-      label: "Keuangan & Grafik Kas",
-      deskripsi: "Catat & kelola riwayat transaksi",
-      icon: Wallet,
-      count: kasList.length,
     },
     {
       id: "media",
@@ -1086,8 +1296,20 @@ export default function AdminMasjidPage() {
     },
   ];
 
-  const menuAktif =
-    daftarMenu.find((item) => item.id === tab) || daftarMenu[0];
+  const isDisplaySubActive =
+    activeTab === "pengaturan" ||
+    activeTab === "media" ||
+    activeTab === "running";
+
+  const labelSubHeader = (() => {
+    if (activeTab === "ringkasan") return "Dashboard Masjid";
+    if (activeTab === "kas") return "Keuangan & Grafik Kas";
+    if (activeTab === "pengaturan")
+      return "Pengaturan Display Masjid • Identitas & KHGT";
+    if (activeTab === "media")
+      return "Pengaturan Display Masjid • Poster & Video";
+    return "Pengaturan Display Masjid • Running Text";
+  })();
 
   /* HALAMAN UTAMA ADMIN */
   return (
@@ -1131,39 +1353,46 @@ export default function AdminMasjidPage() {
 
         <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
           <div className="flex items-center gap-1.5 sm:gap-2.5 flex-1 min-w-0">
-            {/* HAMBURGER BUTTON TANPA KOTAKAN — MENYATU DENGAN HEADER */}
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Buka menu navigasi"
-              aria-expanded={menuOpen}
-              className="group w-10 h-10 -ml-1 rounded-full text-[#0B2545] hover:bg-[#0B2545]/8 active:bg-[#0B2545]/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E94]/40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.25"
-                strokeLinecap="round"
-                className="w-6 h-6"
+            {/* HAMBURGER BUTTON TANPA KOTAKAN (KHUSUS adminmasjid@rsml.com) */}
+            {isSuperAdmin && (
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Buka menu navigasi"
+                aria-expanded={menuOpen}
+                className="group w-10 h-10 -ml-1 rounded-full text-[#0B2545] hover:bg-[#0B2545]/8 active:bg-[#0B2545]/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E94]/40 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <line x1="3.5" y1="6.5" x2="20.5" y2="6.5" />
-                <line
-                  x1="3.5"
-                  y1="12"
-                  x2="16.5"
-                  y2="12"
-                  className="transition-all duration-200 group-hover:translate-x-[1.5px]"
-                />
-                <line x1="3.5" y1="17.5" x2="20.5" y2="17.5" />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.25"
+                  strokeLinecap="round"
+                  className="w-6 h-6"
+                >
+                  <line x1="3.5" y1="6.5" x2="20.5" y2="6.5" />
+                  <line
+                    x1="3.5"
+                    y1="12"
+                    x2="16.5"
+                    y2="12"
+                    className="transition-all duration-200 group-hover:translate-x-[1.5px]"
+                  />
+                  <line x1="3.5" y1="17.5" x2="20.5" y2="17.5" />
+                </svg>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={() => pilihMenu("ringkasan")}
-              title="Kembali ke Ringkasan Kas"
-              className="flex items-center gap-3 min-w-0 cursor-pointer text-left"
+              onClick={() => {
+                if (isSuperAdmin) pilihMenu("ringkasan");
+              }}
+              title={isSuperAdmin ? "Kembali ke Dashboard Masjid" : "Dashboard Masjid"}
+              className={
+                "flex items-center gap-3 min-w-0 text-left " +
+                (isSuperAdmin ? "cursor-pointer" : "cursor-default")
+              }
             >
               <img
                 src="/logo-masjid.png"
@@ -1178,101 +1407,156 @@ export default function AdminMasjidPage() {
                     fontFamily: "var(--font-roboto-slab), Georgia, serif",
                   }}
                 >
-                  Panel Administrator
+                  {isSuperAdmin ? "Panel Administrator" : "Dashboard Masjid"}
                 </div>
                 <div className="text-xs font-semibold text-[#103766] truncate">
-                  {menuAktif.label}
+                  {isSuperAdmin ? labelSubHeader : userEmail}
                 </div>
               </div>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Buka Layar Display"
-              aria-label="Buka Layar Display"
-              className="inline-flex items-center justify-center gap-1.5 bg-[#1B5E94] hover:bg-[#144770] text-white w-9 h-9 sm:w-auto sm:h-10 sm:px-4 rounded-xl text-xs sm:text-sm font-bold shadow-md transition"
-            >
-              <Tv className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Buka Layar Display</span>
-            </a>
+          {/* SEBELAH KANAN HEADER: LOGO SEGITIGA MENGARAH KE BAWAH (DROPDOWN AKUN) */}
+          <div ref={accountMenuRef} className="relative shrink-0">
             <button
               type="button"
-              onClick={handleLogout}
-              title="Keluar"
-              aria-label="Keluar"
-              className="inline-flex items-center justify-center gap-1.5 bg-white/80 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#4688BD]/40 text-[#0B2545] w-9 h-9 sm:w-auto sm:h-10 sm:px-3.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer backdrop-blur-sm"
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
+              aria-label="Buka menu akun"
+              aria-expanded={accountMenuOpen}
+              aria-haspopup="menu"
+              title="Menu Akun"
+              className={
+                "w-10 h-10 rounded-full text-[#0B2545] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E94]/40 " +
+                (accountMenuOpen
+                  ? "bg-[#0B2545]/12"
+                  : "hover:bg-[#0B2545]/8 active:bg-[#0B2545]/12")
+              }
             >
-              <LogOut className="w-4 h-4 shrink-0" />
-              <span className="hidden sm:inline">Keluar</span>
+              <svg
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                aria-hidden="true"
+                className={
+                  "w-4 h-4 transition-transform duration-200 " +
+                  (accountMenuOpen ? "rotate-180" : "")
+                }
+              >
+                <path d="M2.5 5.15a.75.75 0 0 1 .65-.37h9.7a.75.75 0 0 1 .61 1.19l-4.85 6.75a.75.75 0 0 1-1.22 0L2.54 5.97a.75.75 0 0 1-.04-.82Z" />
+              </svg>
             </button>
+
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 w-64 bg-[#FDFCF7]/98 backdrop-blur-xl border border-[#8CC0EB] rounded-2xl shadow-2xl overflow-hidden z-50"
+              >
+                <div className="px-4 py-3 bg-gradient-to-b from-[#8CC0EB]/30 to-transparent border-b border-[#0B2545]/10">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#1B5E94]/15 text-[#1B5E94] flex items-center justify-center shrink-0">
+                      {isSuperAdmin ? (
+                        <ShieldCheck className="w-4 h-4" />
+                      ) : (
+                        <User className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-[#0B2545] truncate">
+                        {userEmail}
+                      </div>
+                      <div className="text-[11px] font-semibold text-[#1B5E94]">
+                        {isSuperAdmin ? "Admin Utama" : "Akses Dashboard"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-1.5 space-y-1">
+                  {isSuperAdmin && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={bukaModalTambahUser}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#0B2545] hover:bg-[#8CC0EB]/25 transition cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4 text-[#1B5E94] shrink-0" />
+                      <span>Tambah User</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] transition cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 text-[#D85F2A] shrink-0" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </header>
 
-      {/* BACKDROP & DRAWER MENU BURGER */}
-      <div
-        aria-hidden={!menuOpen}
-        onClick={() => setMenuOpen(false)}
-        className={
-          "fixed inset-0 z-50 bg-[#0B2545]/35 backdrop-blur-[2px] transition-opacity duration-200 " +
-          (menuOpen
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none")
-        }
-      />
-
-      <aside
-        aria-label="Menu Navigasi Admin"
-        aria-hidden={!menuOpen}
-        className={
-          "fixed inset-y-0 left-0 z-[60] w-[18rem] sm:w-80 max-w-[85vw] bg-[#F8F7EE]/95 backdrop-blur-xl border-r border-[#8CC0EB] shadow-2xl flex flex-col transition-transform duration-300 ease-out " +
-          (menuOpen
-            ? "translate-x-0 pointer-events-auto"
-            : "-translate-x-full pointer-events-none")
-        }
-      >
-        {/* TONJOLAN TANDA < DI SAMPING KANAN MENU UNTUK MENYEMBUNYIKAN */}
-        <button
-          type="button"
-          onClick={() => setMenuOpen(false)}
-          tabIndex={menuOpen ? 0 : -1}
-          aria-label="Sembunyikan menu navigasi"
-          title="Sembunyikan menu"
-          className={
-            "absolute -right-8 top-1/2 -translate-y-1/2 w-8 h-16 rounded-r-2xl bg-[#F8F7EE]/95 backdrop-blur-xl border border-l-0 border-[#8CC0EB] shadow-[6px_0_20px_rgba(11,37,69,0.16)] text-[#1B5E94] hover:text-[#0B2545] hover:bg-white flex items-center justify-center transition-all duration-200 cursor-pointer " +
-            (menuOpen
-              ? "opacity-100 pointer-events-auto"
-              : "opacity-0 pointer-events-none")
-          }
-        >
-          <ChevronLeft className="w-5 h-5" strokeWidth={2.5} />
-        </button>
-
-        <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-4 sm:px-5 pt-4 pb-4 flex items-center border-b border-[#8CC0EB]/40">
-          <img
-            src="/logo-masjid.png"
-            alt="Logo Masjid Asy-Syifa'"
-            className="h-10 sm:h-11 max-w-full w-auto object-contain object-left mix-blend-multiply"
+      {/* BACKDROP & DRAWER MENU BURGER (KHUSUS adminmasjid@rsml.com) */}
+      {isSuperAdmin && (
+        <>
+          <div
+            aria-hidden={!menuOpen}
+            onClick={() => setMenuOpen(false)}
+            className={
+              "fixed inset-0 z-50 bg-[#0B2545]/35 backdrop-blur-[2px] transition-opacity duration-200 " +
+              (menuOpen
+                ? "opacity-100 pointer-events-auto"
+                : "opacity-0 pointer-events-none")
+            }
           />
-        </div>
 
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
-          {daftarMenu.map((item) => {
-            const Icon = item.icon;
-            const aktif = tab === item.id;
-            return (
+          <aside
+            aria-label="Menu Navigasi Admin"
+            aria-hidden={!menuOpen}
+            className={
+              "fixed inset-y-0 left-0 z-[60] w-[18.5rem] sm:w-80 max-w-[85vw] bg-[#F8F7EE]/95 backdrop-blur-xl border-r border-[#8CC0EB] shadow-2xl flex flex-col transition-transform duration-300 ease-out " +
+              (menuOpen
+                ? "translate-x-0 pointer-events-auto"
+                : "-translate-x-full pointer-events-none")
+            }
+          >
+            {/* TONJOLAN TANDA < DI SAMPING KANAN MENU UNTUK MENYEMBUNYIKAN */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(false)}
+              tabIndex={menuOpen ? 0 : -1}
+              aria-label="Sembunyikan menu navigasi"
+              title="Sembunyikan menu"
+              className={
+                "absolute -right-8 top-1/2 -translate-y-1/2 w-8 h-16 rounded-r-2xl bg-[#F8F7EE]/95 backdrop-blur-xl border border-l-0 border-[#8CC0EB] shadow-[6px_0_20px_rgba(11,37,69,0.16)] text-[#1B5E94] hover:text-[#0B2545] hover:bg-white flex items-center justify-center transition-all duration-200 cursor-pointer " +
+                (menuOpen
+                  ? "opacity-100 pointer-events-auto"
+                  : "opacity-0 pointer-events-none")
+              }
+            >
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.5} />
+            </button>
+
+            <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-4 sm:px-5 pt-4 pb-4 flex items-center border-b border-[#8CC0EB]/40">
+              <img
+                src="/logo-masjid.png"
+                alt="Logo Masjid Asy-Syifa'"
+                className="h-10 sm:h-11 max-w-full w-auto object-contain object-left mix-blend-multiply"
+              />
+            </div>
+
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
+              {/* 1. Dashboard Masjid */}
               <button
-                key={item.id}
                 type="button"
                 tabIndex={menuOpen ? 0 : -1}
-                onClick={() => pilihMenu(item.id)}
+                onClick={() => pilihMenu("ringkasan")}
                 className={
                   "w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left transition cursor-pointer " +
-                  (aktif
+                  (activeTab === "ringkasan"
                     ? "bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] text-white shadow-md"
                     : "text-[#0B2545] hover:bg-[#8CC0EB]/25")
                 }
@@ -1280,63 +1564,377 @@ export default function AdminMasjidPage() {
                 <div
                   className={
                     "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 " +
-                    (aktif
+                    (activeTab === "ringkasan"
                       ? "bg-white/20 text-white"
                       : "bg-[#4688BD]/15 text-[#1B5E94]")
                   }
                 >
-                  <Icon className="w-4 h-4" />
+                  <LayoutDashboard className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-bold leading-tight truncate">
-                    {item.label}
+                    Dashboard Masjid
                   </div>
                   <div
                     className={
                       "text-[11px] truncate mt-0.5 " +
-                      (aktif ? "text-white/85" : "text-[#334E68]")
+                      (activeTab === "ringkasan"
+                        ? "text-white/85"
+                        : "text-[#334E68]")
                     }
                   >
-                    {item.deskripsi}
+                    Saldo, grafik &amp; rincian kategori
                   </div>
                 </div>
-                {item.count !== null && (
-                  <span
+              </button>
+
+              {/* 2. Keuangan & Grafik Kas */}
+              <button
+                type="button"
+                tabIndex={menuOpen ? 0 : -1}
+                onClick={() => pilihMenu("kas")}
+                className={
+                  "w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left transition cursor-pointer " +
+                  (activeTab === "kas"
+                    ? "bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] text-white shadow-md"
+                    : "text-[#0B2545] hover:bg-[#8CC0EB]/25")
+                }
+              >
+                <div
+                  className={
+                    "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 " +
+                    (activeTab === "kas"
+                      ? "bg-white/20 text-white"
+                      : "bg-[#4688BD]/15 text-[#1B5E94]")
+                  }
+                >
+                  <Wallet className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold leading-tight truncate">
+                    Keuangan &amp; Grafik Kas
+                  </div>
+                  <div
                     className={
-                      "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
-                      (aktif
-                        ? "bg-white/25 text-white"
+                      "text-[11px] truncate mt-0.5 " +
+                      (activeTab === "kas" ? "text-white/85" : "text-[#334E68]")
+                    }
+                  >
+                    Catat &amp; kelola riwayat transaksi
+                  </div>
+                </div>
+                <span
+                  className={
+                    "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
+                    (activeTab === "kas"
+                      ? "bg-white/25 text-white"
+                      : "bg-[#4688BD]/15 text-[#1B5E94]")
+                  }
+                >
+                  {kasList.length}
+                </span>
+              </button>
+
+              {/* 3. Pengaturan Display Masjid (Akordion Sub-Menu) */}
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  tabIndex={menuOpen ? 0 : -1}
+                  aria-expanded={displayMenuOpen}
+                  onClick={() => setDisplayMenuOpen((prev) => !prev)}
+                  className={
+                    "w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left transition cursor-pointer " +
+                    (isDisplaySubActive
+                      ? "bg-[#8CC0EB]/30 text-[#0B2545] ring-1 ring-inset ring-[#4688BD]/40"
+                      : "text-[#0B2545] hover:bg-[#8CC0EB]/25")
+                  }
+                >
+                  <div
+                    className={
+                      "w-9 h-9 rounded-lg flex items-center justify-center shrink-0 " +
+                      (isDisplaySubActive
+                        ? "bg-[#1B5E94] text-white"
                         : "bg-[#4688BD]/15 text-[#1B5E94]")
                     }
                   >
-                    {item.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+                    <Tv className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold leading-tight truncate">
+                      Pengaturan Display Masjid
+                    </div>
+                    <div className="text-[11px] text-[#334E68] truncate mt-0.5">
+                      Identitas, media &amp; running text
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={
+                      "w-4 h-4 text-[#1B5E94] shrink-0 transition-transform duration-200 " +
+                      (displayMenuOpen ? "rotate-180" : "")
+                    }
+                  />
+                </button>
 
-        <div className="p-3 border-t border-[#8CC0EB]/40 space-y-2 bg-white/45">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            tabIndex={menuOpen ? 0 : -1}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[#1B5E94] hover:bg-[#144770] text-white py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm transition"
+                {/* SUB-MENU (Identitas & KHGT, Poster & Video, Running Text) */}
+                <div
+                  className={
+                    "grid transition-[grid-template-rows,opacity] duration-200 ease-out " +
+                    (displayMenuOpen
+                      ? "grid-rows-[1fr] opacity-100"
+                      : "grid-rows-[0fr] opacity-0")
+                  }
+                >
+                  <div className="overflow-hidden">
+                    <div className="ml-6 pl-2.5 pt-1 pb-1 border-l-2 border-[#8CC0EB]/70 space-y-1">
+                      {subMenuDisplay.map((sub) => {
+                        const SubIcon = sub.icon;
+                        const subAktif = activeTab === sub.id;
+                        return (
+                          <button
+                            key={sub.id}
+                            type="button"
+                            tabIndex={menuOpen && displayMenuOpen ? 0 : -1}
+                            onClick={() => pilihMenu(sub.id)}
+                            className={
+                              "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition cursor-pointer " +
+                              (subAktif
+                                ? "bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] text-white shadow-md"
+                                : "text-[#0B2545] hover:bg-[#8CC0EB]/25")
+                            }
+                          >
+                            <div
+                              className={
+                                "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 " +
+                                (subAktif
+                                  ? "bg-white/20 text-white"
+                                  : "bg-[#4688BD]/15 text-[#1B5E94]")
+                              }
+                            >
+                              <SubIcon className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-[13px] font-bold leading-tight truncate">
+                                {sub.label}
+                              </div>
+                              <div
+                                className={
+                                  "text-[11px] truncate mt-0.5 " +
+                                  (subAktif
+                                    ? "text-white/85"
+                                    : "text-[#334E68]")
+                                }
+                              >
+                                {sub.deskripsi}
+                              </div>
+                            </div>
+                            {sub.count !== null && (
+                              <span
+                                className={
+                                  "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
+                                  (subAktif
+                                    ? "bg-white/25 text-white"
+                                    : "bg-[#4688BD]/15 text-[#1B5E94]")
+                                }
+                              >
+                                {sub.count}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </nav>
+
+            <div className="p-3 border-t border-[#8CC0EB]/40 space-y-2 bg-white/45">
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                tabIndex={menuOpen ? 0 : -1}
+                className="w-full inline-flex items-center justify-center gap-2 bg-[#1B5E94] hover:bg-[#144770] text-white py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm transition"
+              >
+                <Tv className="w-4 h-4" /> Buka Layar Display
+              </a>
+              <button
+                type="button"
+                tabIndex={menuOpen ? 0 : -1}
+                onClick={handleLogout}
+                className="w-full inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" /> Keluar Akun
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* MODAL TAMBAH USER (KHUSUS adminmasjid@rsml.com) */}
+      {isSuperAdmin && showAddUserModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-tambah-user-title"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
+        >
+          <div
+            aria-hidden="true"
+            onClick={() => setShowAddUserModal(false)}
+            className="absolute inset-0 bg-[#0B2545]/45 backdrop-blur-xs"
+          />
+
+          <form
+            onSubmit={handleTambahUser}
+            className="relative z-10 w-full max-w-md bg-[#FDFCF7]/98 backdrop-blur-xl border border-[#8CC0EB] rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4"
           >
-            <Tv className="w-4 h-4" /> Buka Layar Display
-          </a>
-          <button
-            type="button"
-            tabIndex={menuOpen ? 0 : -1}
-            onClick={handleLogout}
-            className="w-full inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" /> Keluar Akun
-          </button>
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#0B2545]/10">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-[#1B5E94]/15 text-[#1B5E94] flex items-center justify-center shrink-0">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h2
+                    id="modal-tambah-user-title"
+                    className="text-base sm:text-lg font-extrabold text-[#0B2545] leading-tight"
+                    style={{
+                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                    }}
+                  >
+                    Tambah User Baru
+                  </h2>
+                  <p className="text-[11px] sm:text-xs text-[#334E68] mt-0.5">
+                    User baru hanya dapat melihat halaman Dashboard Masjid.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddUserModal(false)}
+                aria-label="Tutup modal tambah user"
+                className="p-1.5 rounded-lg text-[#334E68] hover:bg-[#0B2545]/8 transition cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {addUserMsg && (
+              <div
+                className={
+                  "flex items-start gap-2 text-xs sm:text-sm p-3 rounded-xl font-medium border " +
+                  (addUserMsg.tipe === "sukses"
+                    ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
+                    : "bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]")
+                }
+              >
+                {addUserMsg.tipe === "sukses" ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#059669]" />
+                ) : (
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#EA580C]" />
+                )}
+                <span className="leading-snug">{addUserMsg.teks}</span>
+              </div>
+            )}
+
+            <div className="space-y-3.5">
+              <div>
+                <label className={LABEL_CLASS}>Nama Lengkap (Opsional)</label>
+                <input
+                  type="text"
+                  placeholder="Contoh: Ahmad Takmir"
+                  value={newUserName}
+                  onChange={(e) => setNewUserName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Email User Baru</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="user@rsml.com"
+                    value={newUserEmail}
+                    onChange={(e) => setNewUserEmail(e.target.value)}
+                    className={INPUT_CLASS + " pl-10"}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  Kata Sandi (Min. 6 Karakter)
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showNewPwd ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="Minimal 6 karakter"
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
+                    className={INPUT_CLASS + " pl-10 pr-10"}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPwd((prev) => !prev)}
+                    aria-label={
+                      showNewPwd
+                        ? "Sembunyikan kata sandi"
+                        : "Lihat kata sandi"
+                    }
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[#4688BD] hover:bg-[#8CC0EB]/20 cursor-pointer"
+                  >
+                    {showNewPwd ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Konfirmasi Kata Sandi</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showNewPwd ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="Ulangi kata sandi"
+                    value={newUserConfirm}
+                    onChange={(e) => setNewUserConfirm(e.target.value)}
+                    className={INPUT_CLASS + " pl-10"}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddUserModal(false)}
+                className="px-4 py-2.5 rounded-xl bg-white border border-[#8CC0EB] text-[#0B2545] hover:bg-[#F0EFE0] text-sm font-semibold transition cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                disabled={addingUser}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-md transition cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                {addingUser ? "Menambahkan..." : "Buat Akun User"}
+              </button>
+            </div>
+          </form>
         </div>
-      </aside>
+      )}
 
       {/* TOAST NOTIFIKASI MENGAMBANG */}
       {notif && (
@@ -1359,8 +1957,8 @@ export default function AdminMasjidPage() {
 
       {/* KONTEN UTAMA FULL WIDTH (z-20 agar popover filter selalu di atas footer) */}
       <main className="relative z-20 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
-        {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
-        {tab === "ringkasan" && (
+        {/* HALAMAN 1 (AWAL SETELAH LOGIN): DASHBOARD MASJID */}
+        {activeTab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
             <div className="space-y-1">
               <h1
@@ -1369,10 +1967,14 @@ export default function AdminMasjidPage() {
                   fontFamily: "var(--font-roboto-slab), Georgia, serif",
                 }}
               >
-                Ringkasan Kas Masjid
+                Dashboard Masjid
               </h1>
               <p className="text-xs sm:text-sm text-[#1E3A5F]">
-                {tanggalHariIniText || "Laporan saldo kas terkini"} 
+                {isSuperAdmin
+                  ? (tanggalHariIniText || "Laporan saldo kas terkini") +
+                    " — gunakan tombol menu (☰) di kiri atas untuk mengelola data."
+                  : (tanggalHariIniText || "Laporan saldo kas terkini") +
+                    " — tampilan informasi saldo & arus kas Masjid Asy-Syifa'."}
               </p>
             </div>
 
@@ -1491,199 +2093,13 @@ export default function AdminMasjidPage() {
               </div>
             </div>
 
-            {/* Pie Chart & Rincian Pemasukan dan Pengeluaran (dipindah dari Display) */}
+            {/* Pie Chart & Rincian Pemasukan dan Pengeluaran */}
             <KasChart transaksi={kasList} />
           </section>
         )}
 
-        {/* HALAMAN 2: IDENTITAS & LOKASI KHGT */}
-        {tab === "pengaturan" && (
-          <form onSubmit={simpanPengaturan} className="space-y-4">
-            <div className="space-y-0.5">
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                Identitas &amp; Lokasi KHGT
-              </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
-                Atur nama masjid, titik koordinat jadwal sholat Muhammadiyah, jeda iqomah, dan durasi slide.
-              </p>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
-                <Settings className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
-                  Identitas Masjid
-                </h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Nama Masjid</label>
-                  <input
-                    type="text"
-                    value={settings.nama_masjid}
-                    onChange={(e) =>
-                      setSettings({ ...settings, nama_masjid: e.target.value })
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label className={LABEL_CLASS}>Alamat Lengkap Masjid</label>
-                  <input
-                    type="text"
-                    value={settings.alamat}
-                    onChange={(e) =>
-                      setSettings({ ...settings, alamat: e.target.value })
-                    }
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
-                <MapPin className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
-                  Titik Koordinat Jadwal Sholat (KHGT Muhammadiyah)
-                </h2>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="text"
-                  placeholder="Ketik kecamatan/kelurahan di Lamongan (misal: Lamongan, Babat, Paciran)..."
-                  value={keywordKota}
-                  onChange={(e) => setKeywordKota(e.target.value)}
-                  className={INPUT_CLASS + " flex-1"}
-                />
-                <button
-                  type="button"
-                  onClick={handleCariKota}
-                  disabled={mencariKota}
-                  className="w-full sm:w-auto bg-[#1B5E94] hover:bg-[#144770] disabled:opacity-70 text-white px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
-                >
-                  <Search className="w-4 h-4" />
-                  {mencariKota ? "Mencari..." : "Cari Lokasi"}
-                </button>
-              </div>
-
-              {hasilKota.length > 0 && (
-                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {hasilKota.map((lok, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setSettings({
-                          ...settings,
-                          lokasi_nama: lok.display_name,
-                          lat: lok.lat,
-                          lng: lok.lng,
-                        });
-                        setHasilKota([]);
-                      }}
-                      className="w-full text-left text-xs bg-[#F0EFE0]/80 hover:bg-[#8CC0EB]/30 p-3 rounded-xl border border-[#8CC0EB]/70 text-[#0B2545] transition cursor-pointer break-words"
-                    >
-                      <strong className="text-[#0B2545]">
-                        {lok.display_name}
-                      </strong>{" "}
-                      <span className="text-[#334E68] font-mono">
-                        ({lok.lat}, {lok.lng})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="bg-[#F0EFE0]/85 border border-[#8CC0EB]/60 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs text-[#1E3A5F] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-1">
-                <span className="break-words">
-                  Lokasi Aktif:{" "}
-                  <strong className="text-[#0B2545]">
-                    {settings.lokasi_nama}
-                  </strong>
-                </span>
-                <span className="font-mono text-[#334E68]">
-                  Lat: {settings.lat} | Lng: {settings.lng}
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
-                <Clock className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
-                  Jeda Iqomah &amp; Durasi Slide
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {[
-                  { key: "iqomah_subuh", label: "Subuh (Mnt)" },
-                  { key: "iqomah_dzuhur", label: "Dzuhur (Mnt)" },
-                  { key: "iqomah_ashar", label: "Ashar (Mnt)" },
-                  { key: "iqomah_maghrib", label: "Maghrib (Mnt)" },
-                  { key: "iqomah_isya", label: "Isya (Mnt)" },
-                  { key: "durasi_slide_detik", label: "Durasi Slide (Dtk)" },
-                ].map((field) => (
-                  <div key={field.key}>
-                    <label className="text-[11px] sm:text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide">
-                      {field.label}
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={Number(
-                        settings[field.key as keyof PengaturanMasjid]
-                      )}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          [field.key]: Number(e.target.value) || 0,
-                        })
-                      }
-                      className={INPUT_CLASS + " font-mono font-bold"}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-6 py-3 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                {savingSettings ? "Menyimpan..." : "Simpan Pengaturan"}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* HALAMAN 3: KEUANGAN & GRAFIK KAS */}
-        {tab === "kas" && (
+        {/* HALAMAN 2: KEUANGAN & GRAFIK KAS (KHUSUS adminmasjid@rsml.com) */}
+        {isSuperAdmin && activeTab === "kas" && (
           <div className="space-y-4 sm:space-y-5">
             <div className="space-y-0.5">
               <h1
@@ -1810,7 +2226,7 @@ export default function AdminMasjidPage() {
               </div>
             </form>
 
-            {/* RIWAYAT TRANSAKSI KAS (tanpa overflow-hidden agar dropdown periode tidak terpotong) */}
+            {/* RIWAYAT TRANSAKSI KAS */}
             <div className="relative bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md">
               <div className="px-4 sm:px-5 py-3.5 rounded-t-2xl border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -2236,10 +2652,202 @@ export default function AdminMasjidPage() {
           </div>
         )}
 
-        {/* HALAMAN 4: POSTER & VIDEO */}
-        {tab === "media" && (
+        {/* SUB-MENU PENGATURAN DISPLAY MASJID 1: IDENTITAS & LOKASI KHGT */}
+        {isSuperAdmin && activeTab === "pengaturan" && (
+          <form onSubmit={simpanPengaturan} className="space-y-4">
+            <div className="space-y-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
+                Pengaturan Display Masjid
+              </p>
+              <h1
+                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
+                style={{
+                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                }}
+              >
+                Identitas &amp; KHGT
+              </h1>
+              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+                Atur nama masjid, titik koordinat jadwal sholat Muhammadiyah, jeda iqomah, dan durasi slide.
+              </p>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <Settings className="w-4 h-4 text-[#1B5E94] shrink-0" />
+                <h2
+                  className="text-sm sm:text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Identitas Masjid
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Nama Masjid</label>
+                  <input
+                    type="text"
+                    value={settings.nama_masjid}
+                    onChange={(e) =>
+                      setSettings({ ...settings, nama_masjid: e.target.value })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label className={LABEL_CLASS}>Alamat Lengkap Masjid</label>
+                  <input
+                    type="text"
+                    value={settings.alamat}
+                    onChange={(e) =>
+                      setSettings({ ...settings, alamat: e.target.value })
+                    }
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <MapPin className="w-4 h-4 text-[#1B5E94] shrink-0" />
+                <h2
+                  className="text-sm sm:text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Titik Koordinat Jadwal Sholat (KHGT Muhammadiyah)
+                </h2>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  placeholder="Ketik kecamatan/kelurahan di Lamongan (misal: Lamongan, Babat, Paciran)..."
+                  value={keywordKota}
+                  onChange={(e) => setKeywordKota(e.target.value)}
+                  className={INPUT_CLASS + " flex-1"}
+                />
+                <button
+                  type="button"
+                  onClick={handleCariKota}
+                  disabled={mencariKota}
+                  className="w-full sm:w-auto bg-[#1B5E94] hover:bg-[#144770] disabled:opacity-70 text-white px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+                >
+                  <Search className="w-4 h-4" />
+                  {mencariKota ? "Mencari..." : "Cari Lokasi"}
+                </button>
+              </div>
+
+              {hasilKota.length > 0 && (
+                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {hasilKota.map((lok, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setSettings({
+                          ...settings,
+                          lokasi_nama: lok.display_name,
+                          lat: lok.lat,
+                          lng: lok.lng,
+                        });
+                        setHasilKota([]);
+                      }}
+                      className="w-full text-left text-xs bg-[#F0EFE0]/80 hover:bg-[#8CC0EB]/30 p-3 rounded-xl border border-[#8CC0EB]/70 text-[#0B2545] transition cursor-pointer break-words"
+                    >
+                      <strong className="text-[#0B2545]">
+                        {lok.display_name}
+                      </strong>{" "}
+                      <span className="text-[#334E68] font-mono">
+                        ({lok.lat}, {lok.lng})
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="bg-[#F0EFE0]/85 border border-[#8CC0EB]/60 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs text-[#1E3A5F] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-1">
+                <span className="break-words">
+                  Lokasi Aktif:{" "}
+                  <strong className="text-[#0B2545]">
+                    {settings.lokasi_nama}
+                  </strong>
+                </span>
+                <span className="font-mono text-[#334E68]">
+                  Lat: {settings.lat} | Lng: {settings.lng}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+                <Clock className="w-4 h-4 text-[#1B5E94] shrink-0" />
+                <h2
+                  className="text-sm sm:text-base font-bold text-[#0B2545]"
+                  style={{
+                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                  }}
+                >
+                  Jeda Iqomah &amp; Durasi Slide
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                {[
+                  { key: "iqomah_subuh", label: "Subuh (Mnt)" },
+                  { key: "iqomah_dzuhur", label: "Dzuhur (Mnt)" },
+                  { key: "iqomah_ashar", label: "Ashar (Mnt)" },
+                  { key: "iqomah_maghrib", label: "Maghrib (Mnt)" },
+                  { key: "iqomah_isya", label: "Isya (Mnt)" },
+                  { key: "durasi_slide_detik", label: "Durasi Slide (Dtk)" },
+                ].map((field) => (
+                  <div key={field.key}>
+                    <label className="text-[11px] sm:text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide">
+                      {field.label}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={Number(
+                        settings[field.key as keyof PengaturanMasjid]
+                      )}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          [field.key]: Number(e.target.value) || 0,
+                        })
+                      }
+                      className={INPUT_CLASS + " font-mono font-bold"}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-6 py-3 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                {savingSettings ? "Menyimpan..." : "Simpan Pengaturan"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* SUB-MENU PENGATURAN DISPLAY MASJID 2: POSTER & VIDEO */}
+        {isSuperAdmin && activeTab === "media" && (
           <div className="space-y-4 sm:space-y-5">
             <div className="space-y-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
+                Pengaturan Display Masjid
+              </p>
               <h1
                 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
                 style={{
@@ -2430,10 +3038,13 @@ export default function AdminMasjidPage() {
           </div>
         )}
 
-        {/* HALAMAN 5: RUNNING TEXT */}
-        {tab === "running" && (
+        {/* SUB-MENU PENGATURAN DISPLAY MASJID 3: RUNNING TEXT */}
+        {isSuperAdmin && activeTab === "running" && (
           <div className="space-y-4 sm:space-y-5">
             <div className="space-y-0.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
+                Pengaturan Display Masjid
+              </p>
               <h1
                 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
                 style={{
