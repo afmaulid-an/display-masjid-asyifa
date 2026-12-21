@@ -163,6 +163,7 @@ export default function AdminMasjidPage() {
 
   const [tab, setTab] = useState<AdminTab>("ringkasan");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [tanggalHariIniText, setTanggalHariIniText] = useState("");
 
   const [settings, setSettings] = useState<PengaturanMasjid>({
@@ -359,6 +360,15 @@ export default function AdminMasjidPage() {
     return () => {
       if (notifTimerRef.current) clearTimeout(notifTimerRef.current);
     };
+  }, []);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 8);
+    };
+    handleScroll();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
   useEffect(() => {
@@ -609,7 +619,7 @@ export default function AdminMasjidPage() {
   /* HALAMAN LOGIN */
   if (!userEmail) {
     return (
-      <div className="relative min-h-screen flex items-center justify-center p-4 overflow-x-clip">
+      <div className="relative min-h-screen flex flex-col overflow-x-clip">
         <div
           aria-hidden="true"
           className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
@@ -620,70 +630,81 @@ export default function AdminMasjidPage() {
           className="fixed inset-0 z-0 bg-[#F0EFE0]/80 backdrop-blur-sm"
         />
 
-        <form
-          onSubmit={handleLogin}
-          className="relative z-10 w-full max-w-md bg-white/85 backdrop-blur-md border border-[#8CC0EB] rounded-3xl p-5 sm:p-8 space-y-5 shadow-2xl"
-        >
-          <div className="flex flex-col items-center text-center">
-            <img
-              src="/logo-masjid.png"
-              alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
-              className="h-14 sm:h-16 max-w-full w-auto object-contain mix-blend-multiply mb-3"
-            />
-            <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] font-bold uppercase tracking-wider">
-              Panel Administrator
-            </span>
-            <p className="text-xs sm:text-sm text-[#334E68] mt-2">
-              Masuk dengan akun Takmir untuk mengelola layar TV Masjid Asy-Syifa&apos; Lamongan.
+        <div className="relative z-10 flex-1 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleLogin}
+            className="w-full max-w-md bg-white/85 backdrop-blur-md border border-[#8CC0EB] rounded-3xl p-5 sm:p-8 space-y-5 shadow-2xl"
+          >
+            <div className="flex flex-col items-center text-center">
+              <img
+                src="/logo-masjid.png"
+                alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
+                className="h-14 sm:h-16 max-w-full w-auto object-contain mix-blend-multiply mb-3"
+              />
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] font-bold uppercase tracking-wider">
+                Panel Administrator
+              </span>
+              <p className="text-xs sm:text-sm text-[#334E68] mt-2">
+                Masuk dengan akun Takmir untuk mengelola layar TV Masjid Asy-Syifa&apos; Lamongan.
+              </p>
+            </div>
+
+            {authError && (
+              <div className="flex items-center gap-2 bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs sm:text-sm p-3 rounded-xl font-medium">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              <div>
+                <label className={LABEL_CLASS}>Email Takmir / Admin</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="nama@email.com"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    className={INPUT_CLASS + " pl-10"}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className={LABEL_CLASS}>Kata Sandi</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••••"
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className={INPUT_CLASS + " pl-10"}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loggingIn}
+              className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-3 rounded-xl shadow-lg transition cursor-pointer"
+            >
+              {loggingIn ? "Memeriksa akun..." : "Masuk Dashboard Admin"}
+            </button>
+          </form>
+        </div>
+
+        {/* FOOTER */}
+        <footer className="relative z-10 w-full mt-auto border-t border-[#4688BD]/30 bg-gradient-to-t from-[#8CC0EB]/70 via-[#E6F1FA]/75 to-[#F0EFE0]/60 backdrop-blur-md">
+          <div className="w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
+            <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
+              Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
             </p>
           </div>
-
-          {authError && (
-            <div className="flex items-center gap-2 bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs sm:text-sm p-3 rounded-xl font-medium">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{authError}</span>
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <div>
-              <label className={LABEL_CLASS}>Email Takmir / Admin</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="email"
-                  required
-                  placeholder="nama@email.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className={INPUT_CLASS + " pl-10"}
-                />
-              </div>
-            </div>
-            <div>
-              <label className={LABEL_CLASS}>Kata Sandi</label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-[#4688BD] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className={INPUT_CLASS + " pl-10"}
-                />
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={loggingIn}
-            className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-3 rounded-xl shadow-lg transition cursor-pointer"
-          >
-            {loggingIn ? "Memeriksa akun..." : "Masuk Dashboard Admin"}
-          </button>
-        </form>
+        </footer>
       </div>
     );
   }
@@ -737,7 +758,7 @@ export default function AdminMasjidPage() {
 
   /* HALAMAN UTAMA ADMIN */
   return (
-    <div className="relative min-h-screen w-full text-[#0B2545] pb-12 sm:pb-14 overflow-x-clip">
+    <div className="relative min-h-screen w-full flex flex-col text-[#0B2545] overflow-x-clip">
       {/* Latar Belakang Serasi dengan Layar Display */}
       <div
         aria-hidden="true"
@@ -749,17 +770,31 @@ export default function AdminMasjidPage() {
         className="fixed inset-0 z-0 bg-[#F0EFE0]/85 backdrop-blur-sm"
       />
 
-      {/* HEADER FULL WIDTH, FIXED & BERGRADASI SEPERTI DISPLAY */}
-      <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
+      {/* HEADER FULL WIDTH, FIXED & BLUR SAAT SCROLL */}
+      <header
+        className={
+          "fixed top-0 inset-x-0 z-40 " +
+          (isScrolled ? "pointer-events-auto" : "pointer-events-none")
+        }
+      >
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 -bottom-5 sm:-bottom-6 bg-gradient-to-b from-[#8CC0EB]/95 via-[#8CC0EB]/60 to-transparent backdrop-blur-sm"
-          style={{
-            maskImage:
-              "linear-gradient(to bottom, black 50%, transparent 100%)",
-            WebkitMaskImage:
-              "linear-gradient(to bottom, black 50%, transparent 100%)",
-          }}
+          className={
+            "absolute inset-x-0 top-0 transition-all duration-300 " +
+            (isScrolled
+              ? "bottom-0 bg-[#E6F1FA]/80 backdrop-blur-xl border-b border-[#4688BD]/30 shadow-md"
+              : "-bottom-5 sm:-bottom-6 bg-gradient-to-b from-[#8CC0EB]/95 via-[#8CC0EB]/60 to-transparent backdrop-blur-sm")
+          }
+          style={
+            isScrolled
+              ? undefined
+              : {
+                  maskImage:
+                    "linear-gradient(to bottom, black 50%, transparent 100%)",
+                  WebkitMaskImage:
+                    "linear-gradient(to bottom, black 50%, transparent 100%)",
+                }
+          }
         />
         <div className="relative w-full px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 sm:pb-2.5 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto">
           <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
@@ -848,25 +883,12 @@ export default function AdminMasjidPage() {
         }
       >
         <div className="bg-gradient-to-b from-[#8CC0EB]/80 via-[#8CC0EB]/35 to-transparent px-4 sm:px-5 pt-4 pb-4 flex items-center justify-between gap-2.5 border-b border-[#8CC0EB]/40">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center min-w-0 flex-1">
             <img
               src="/logo-masjid.png"
               alt="Logo Masjid Asy-Syifa'"
-              className="h-9 sm:h-10 w-auto object-contain mix-blend-multiply shrink-0"
+              className="h-10 sm:h-11 max-w-full w-auto object-contain object-left mix-blend-multiply"
             />
-            <div className="min-w-0">
-              <div
-                className="text-sm font-bold text-[#0B2545] leading-tight"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
-                Menu Admin
-              </div>
-              <div className="text-[11px] text-[#1E3A5F] truncate">
-                {userEmail}
-              </div>
-            </div>
           </div>
           <button
             type="button"
@@ -977,7 +999,7 @@ export default function AdminMasjidPage() {
       )}
 
       {/* KONTEN UTAMA FULL WIDTH */}
-      <main className="relative z-10 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 space-y-4 sm:space-y-5">
+      <main className="relative z-10 flex-1 w-full px-3 sm:px-6 lg:px-8 pt-20 sm:pt-24 lg:pt-28 pb-10 sm:pb-12 space-y-4 sm:space-y-5">
         {/* HALAMAN 1 (AWAL SETELAH LOGIN): RINGKASAN KAS + PIE CHART & RINCIAN KATEGORI */}
         {tab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
@@ -2114,6 +2136,15 @@ export default function AdminMasjidPage() {
           </div>
         )}
       </main>
+
+      {/* FOOTER */}
+      <footer className="relative z-10 w-full mt-auto border-t border-[#4688BD]/30 bg-gradient-to-t from-[#8CC0EB]/70 via-[#E6F1FA]/75 to-[#F0EFE0]/60 backdrop-blur-md">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 text-center">
+          <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
+            Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
