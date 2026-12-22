@@ -1448,11 +1448,11 @@ export default function AdminMasjidPage() {
             {accountMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-2 w-64 bg-[#FDFCF7]/98 backdrop-blur-xl border border-[#8CC0EB] rounded-2xl shadow-2xl overflow-hidden z-50"
+                className="absolute right-0 top-full mt-2 w-64 bg-[#FDFCF7] border border-[#8CC0EB] rounded-2xl shadow-2xl overflow-hidden z-50"
               >
-                <div className="px-4 py-3 bg-gradient-to-b from-[#8CC0EB]/30 to-transparent border-b border-[#0B2545]/10">
+                <div className="px-4 py-3 bg-[#E6F1FA] border-b border-[#CFE2F3]">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-[#1B5E94]/15 text-[#1B5E94] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#D0E4F5] text-[#1B5E94] flex items-center justify-center shrink-0">
                       {isSuperAdmin ? (
                         <ShieldCheck className="w-4 h-4" />
                       ) : (
@@ -1470,13 +1470,13 @@ export default function AdminMasjidPage() {
                   </div>
                 </div>
 
-                <div className="p-1.5 space-y-1">
+                <div className="p-1.5 space-y-1 bg-[#FDFCF7]">
                   {isSuperAdmin && (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={bukaModalTambahUser}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#0B2545] hover:bg-[#8CC0EB]/25 transition cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#0B2545] hover:bg-[#E6F1FA] transition cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4 text-[#1B5E94] shrink-0" />
                       <span>Tambah User</span>
