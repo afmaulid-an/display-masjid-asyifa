@@ -479,59 +479,59 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS TERPADU & QRIS INFAK (5 KOLOM) */}
-        <aside className="lg:col-span-5 flex flex-col gap-3 xl:gap-4 2xl:gap-5 min-h-0">
-          {/* KARTU SALDO KAS MASJID (TERPADU DENGAN TOTAL PEMASUKAN & TOTAL DEBET / KELUAR) */}
-          <div className="flex-none lg:flex-1 min-h-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-4 xl:px-5 xl:py-5 2xl:px-7 2xl:py-6 shadow-xl">
-            <div className="flex items-center gap-2 text-[#1B5E94]">
-              <Wallet className="w-4 h-4 xl:w-5 xl:h-5 2xl:w-6 2xl:h-6 shrink-0" />
-              <span className="text-xs xl:text-sm 2xl:text-[1.05rem] font-bold uppercase tracking-wider leading-tight">
+        {/* PANEL KANAN: SALDO KAS RAMPING & QRIS INFAK (5 KOLOM) */}
+        <aside className="lg:col-span-5 flex flex-col gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
+          {/* KARTU SALDO KAS MASJID (VERSI RAMPING: SALDO KIRI, PEMASUKAN & DEBET KANAN) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-2.5 xl:px-4 xl:py-3 2xl:px-5 2xl:py-3.5 shadow-xl">
+            <div className="flex items-center gap-1.5 2xl:gap-2 text-[#1B5E94] mb-1.5 2xl:mb-2">
+              <Wallet className="w-3.5 h-3.5 xl:w-4 xl:h-4 2xl:w-5 2xl:h-5 shrink-0" />
+              <span className="text-[10px] xl:text-[11px] 2xl:text-[13px] font-bold uppercase tracking-wider leading-tight">
                 Saldo Kas Masjid Asy-Syifa Muhammadiyah Lamongan
               </span>
             </div>
 
-            <div
-              className="text-3xl sm:text-4xl lg:text-[2.25rem] xl:text-[2.75rem] 2xl:text-[3.75rem] font-extrabold text-[#0B2545] mt-1.5 2xl:mt-2 leading-tight tabular-nums break-words"
-              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-            >
-              {formatRupiah(ringkasanKas.saldoAkhir)}
-            </div>
-
-            <div className="w-full h-px bg-[#0B2545]/20 my-3 xl:my-4 2xl:my-5" />
-
-            <div className="grid grid-cols-2 gap-3 xl:gap-4">
-              <div className="min-w-0">
-                <div className="text-xs xl:text-sm 2xl:text-lg font-semibold text-[#334E68] leading-tight">
-                  Total Pemasukan
-                </div>
-                <div className="text-[0.95rem] sm:text-lg lg:text-[1.05rem] xl:text-xl 2xl:text-[1.85rem] font-extrabold text-[#047857] mt-0.5 leading-tight tabular-nums break-words">
-                  + {formatRupiah(ringkasanKas.totalMasuk)}
-                </div>
+            <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 xl:gap-3 2xl:gap-4">
+              <div
+                className="text-2xl sm:text-3xl lg:text-[1.75rem] xl:text-[1.55rem] 2xl:text-[2rem] font-extrabold text-[#0B2545] leading-none tabular-nums whitespace-nowrap shrink-0"
+                style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+              >
+                {formatRupiah(ringkasanKas.saldoAkhir)}
               </div>
 
-              <div className="min-w-0">
-                <div className="text-xs xl:text-sm 2xl:text-lg font-semibold text-[#334E68] leading-tight">
-                  Total Debet / Keluar
+              <div className="grid grid-cols-2 xl:flex xl:flex-col gap-x-3 gap-y-0.5 2xl:gap-y-1 pt-2 xl:pt-0 border-t xl:border-t-0 xl:border-l border-[#0B2545]/20 xl:pl-3 2xl:pl-4 min-w-0 xl:shrink-0">
+                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between xl:gap-3 2xl:gap-3.5 min-w-0">
+                  <span className="text-[11px] xl:text-[11px] 2xl:text-[0.8rem] font-semibold text-[#334E68] leading-tight whitespace-nowrap">
+                    Total Pemasukan
+                  </span>
+                  <span className="text-sm xl:text-[13px] 2xl:text-[1rem] font-extrabold text-[#047857] leading-tight tabular-nums whitespace-nowrap">
+                    + {formatRupiah(ringkasanKas.totalMasuk)}
+                  </span>
                 </div>
-                <div className="text-[0.95rem] sm:text-lg lg:text-[1.05rem] xl:text-xl 2xl:text-[1.85rem] font-extrabold text-[#B91C1C] mt-0.5 leading-tight tabular-nums break-words">
-                  - {formatRupiah(ringkasanKas.totalDebet)}
+
+                <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between xl:gap-3 2xl:gap-3.5 min-w-0">
+                  <span className="text-[11px] xl:text-[11px] 2xl:text-[0.8rem] font-semibold text-[#334E68] leading-tight whitespace-nowrap">
+                    Total Debet / Keluar
+                  </span>
+                  <span className="text-sm xl:text-[13px] 2xl:text-[1rem] font-extrabold text-[#B91C1C] leading-tight tabular-nums whitespace-nowrap">
+                    - {formatRupiah(ringkasanKas.totalDebet)}
+                  </span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* KARTU QRIS INFAK & REKENING BSI */}
-          <div className="flex-none lg:flex-1 min-h-0 bg-[#FFEBCC]/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 2xl:p-6 shadow-xl flex items-center gap-3 xl:gap-5 2xl:gap-6">
+          <div className="flex-none lg:flex-1 min-h-0 bg-[#FFEBCC]/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-3 xl:p-4 2xl:p-5 shadow-xl flex items-center gap-3 xl:gap-4 2xl:gap-5">
             {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
             <div className="shrink-0 flex flex-col items-center justify-center">
-              <div className="bg-white p-1.5 2xl:p-2.5 rounded-xl shadow-md border border-[#8CC0EB]/50">
+              <div className="bg-white p-1.5 xl:p-2 2xl:p-2.5 rounded-xl shadow-md border border-[#8CC0EB]/50">
                 <img
                   src="/qris-infak.png"
                   alt="QRIS Infak Masjid Asy-Syifa'"
-                  className="w-[5.5rem] h-[5.5rem] sm:w-[6.5rem] sm:h-[6.5rem] lg:w-[6.75rem] lg:h-[6.75rem] xl:w-[8.25rem] xl:h-[8.25rem] 2xl:w-[12.5rem] 2xl:h-[12.5rem] object-contain"
+                  className="w-[6rem] h-[6rem] sm:w-[7rem] sm:h-[7rem] lg:w-[7.5rem] lg:h-[7.5rem] xl:w-[10.5rem] xl:h-[10.5rem] 2xl:w-[13.5rem] 2xl:h-[13.5rem] object-contain"
                 />
               </div>
-              <span className="mt-1.5 2xl:mt-2 text-[10px] xl:text-xs 2xl:text-[1.05rem] font-extrabold text-[#0B2545] tracking-wide whitespace-nowrap">
+              <span className="mt-1.5 2xl:mt-2 text-[10px] xl:text-xs 2xl:text-[0.95rem] font-extrabold text-[#0B2545] tracking-wide whitespace-nowrap">
                 Pindai untuk infak
               </span>
             </div>
@@ -542,23 +542,23 @@ export default function MasjidDisplayPage() {
                 <img
                   src="/logo-lazismu.png"
                   alt="Lazismu RSM Lamongan"
-                  className="h-9 sm:h-11 lg:h-10 xl:h-13 2xl:h-20 w-auto max-w-full object-contain mix-blend-multiply"
+                  className="h-9 sm:h-11 lg:h-10 xl:h-[3.25rem] 2xl:h-20 w-auto max-w-full object-contain mix-blend-multiply"
                 />
               </div>
 
               <div className="w-full h-px bg-[#0B2545]/15" />
 
-              <div className="flex items-center justify-center gap-2 xl:gap-3 2xl:gap-4 w-full min-w-0">
+              <div className="flex items-center justify-center gap-2 xl:gap-2.5 2xl:gap-3 w-full min-w-0">
                 <img
                   src="/logo-bsi.png"
                   alt="Bank Syariah Indonesia"
-                  className="h-8 sm:h-9 lg:h-9 xl:h-12 2xl:h-16 w-auto shrink-0 object-contain mix-blend-multiply"
+                  className="h-8 sm:h-9 lg:h-9 xl:h-11 2xl:h-14 w-auto shrink-0 object-contain mix-blend-multiply"
                 />
                 <div className="text-left min-w-0 leading-tight">
-                  <div className="text-base sm:text-lg lg:text-lg xl:text-2xl 2xl:text-[2.1rem] font-mono font-extrabold text-[#006B68] tracking-tight whitespace-nowrap tabular-nums">
+                  <div className="text-base sm:text-lg lg:text-base xl:text-[1.4rem] 2xl:text-[1.9rem] font-mono font-extrabold text-[#006B68] tracking-tight whitespace-nowrap tabular-nums">
                     7250390615
                   </div>
-                  <div className="text-[11px] sm:text-xs lg:text-xs xl:text-sm 2xl:text-[1.2rem] font-bold text-[#0B2545] mt-0.5 truncate">
+                  <div className="text-[11px] sm:text-xs lg:text-xs xl:text-sm 2xl:text-[1.15rem] font-bold text-[#0B2545] mt-0.5 truncate">
                     an. Lazismu KLL RSML
                   </div>
                 </div>
