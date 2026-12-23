@@ -19,6 +19,12 @@ import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
 import { Maximize, Wallet } from "lucide-react";
 
+// Kalibrasi geser horizontal (px) agar pinggir kiri huruf l/R (Lazismu) dan B (BSI)
+// lurus sejajar tanpa terpengaruh ruang transparan di dalam file PNG masing-masing.
+// Angka negatif = geser ke kiri (mendekat ke QR), positif = geser ke kanan.
+const GESER_KIRI_LAZISMU = "0px";
+const GESER_KIRI_BSI = "0px";
+
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
   const bulan = String(date.getMonth() + 1).padStart(2, "0");
@@ -329,18 +335,11 @@ export default function MasjidDisplayPage() {
   const isActiveMp4 = activeMedia?.tipe === "video_mp4";
   const isActiveVideo = isActiveYouTube || isActiveMp4;
 
-  const teksBerjalanGabungan =
-    runningTexts.length > 0
-      ? runningTexts.map((r) => r.teks).join("   ✦   ")
-      : "Selamat datang di " +
-        settings.nama_masjid +
-        " — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.";
-
   const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
   const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
 
   return iqomahMode.aktif ? (
-    <div className="relative min-h-screen w-screen flex flex-col items-center justify-center p-8 text-center overflow-hidden">
+    <div className="relative min-h-screen w-screen flex flex-col items-center justify-center p-8 text-center overflow-hidden font-sans">
       <div
         aria-hidden="true"
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
@@ -353,21 +352,21 @@ export default function MasjidDisplayPage() {
 
       <div className="relative z-10 flex flex-col items-center bg-[#FFEBCC]/80 backdrop-blur-md border-2 border-[#8CC0EB] rounded-3xl px-8 lg:px-14 2xl:px-20 py-8 2xl:py-12 shadow-2xl max-w-4xl">
         <p
-          className="text-xl lg:text-2xl 2xl:text-4xl uppercase tracking-widest text-[#1B5E94] font-bold mb-4"
-          style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+          className="text-xl lg:text-2xl 2xl:text-4xl tracking-[0.06em] text-[#1B5E94] font-bold mb-4"
+          style={{ fontFamily: "var(--font-lora), Georgia, serif" }}
         >
           Menuju Iqomah Sholat {iqomahMode.sholat} — {settings.nama_masjid}
         </p>
-        <div className="text-7xl md:text-9xl 2xl:text-[10rem] font-mono font-extrabold text-[#FFF9D2] tracking-wider my-4 bg-[#0B2545]/90 px-10 2xl:px-14 py-6 2xl:py-8 rounded-2xl border border-[#FFF9D2]/50 shadow-xl">
+        <div className="text-7xl md:text-9xl 2xl:text-[10rem] font-sans font-bold text-[#FFF9D2] tracking-[0.03em] tabular-nums my-4 bg-[#0B2545]/90 px-10 2xl:px-14 py-6 2xl:py-8 rounded-2xl border border-[#FFF9D2]/50 shadow-xl">
           {menitIqomah}:{detikIqomah}
         </div>
-        <p className="text-lg lg:text-xl 2xl:text-3xl text-[#0B2545] font-medium max-w-3xl mt-2">
+        <p className="text-lg lg:text-xl 2xl:text-3xl text-[#0B2545] font-normal leading-relaxed max-w-3xl mt-2">
           Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.
         </p>
       </div>
     </div>
   ) : (
-    <div className="relative min-h-screen lg:h-screen w-full flex flex-col justify-between text-[#0B2545] lg:overflow-hidden">
+    <div className="relative min-h-screen lg:h-screen w-full flex flex-col justify-between text-[#0B2545] lg:overflow-hidden font-sans">
       {/* Lapisan 1: Foto Background Masjid Asyifa */}
       <div
         aria-hidden="true"
@@ -440,21 +439,21 @@ export default function MasjidDisplayPage() {
                     alt={activeMedia.judul}
                     className="max-h-full max-w-full object-contain"
                   />
-                  <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3.5 py-1.5 rounded-lg text-sm xl:text-base 2xl:text-xl font-semibold text-[#FFF9D2]">
+                  <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3.5 py-1.5 rounded-lg text-sm xl:text-base 2xl:text-xl font-semibold tracking-[0.01em] text-[#FFF9D2]">
                     {activeMedia.judul}
                   </div>
                 </>
               ) : (
                 <div className="text-center px-6">
                   <p
-                    className="text-lg xl:text-xl 2xl:text-2xl font-bold text-[#FFF9D2]"
+                    className="text-lg xl:text-xl 2xl:text-2xl font-bold tracking-[0.01em] text-[#FFF9D2]"
                     style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
+                      fontFamily: "var(--font-lora), Georgia, serif",
                     }}
                   >
                     {settings.nama_masjid}
                   </p>
-                  <p className="text-xs xl:text-sm 2xl:text-base text-white/80 mt-1">
+                  <p className="text-xs xl:text-sm 2xl:text-base font-normal text-white/80 mt-1.5">
                     Belum ada poster atau video aktif. Tambahkan melalui halaman Admin.
                   </p>
                 </div>
@@ -479,56 +478,53 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS RINGKAS & QRIS + LOGO LAZISMU & BSI (5 KOLOM) */}
+        {/* PANEL KANAN: SALDO KAS DIPERLEBAR & QRIS INFAK RINGKAS (5 KOLOM) */}
         <aside className="lg:col-span-5 flex flex-col gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
-          {/* KARTU SALDO KAS MASJID (RINGKAS KE BORDER ATAS/BAWAH, JARAK ANTAR TEKS TETAP LEGA) */}
-          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-2 xl:px-5 xl:py-2.5 2xl:px-6 2xl:py-3 shadow-xl">
-            <div className="flex items-center gap-2 2xl:gap-2.5 text-[#1B5E94]">
-              <div className="w-6 h-6 2xl:w-7 2xl:h-7 rounded-lg bg-[#1B5E94]/10 border border-[#1B5E94]/20 flex items-center justify-center shrink-0">
-                <Wallet className="w-3.5 h-3.5 2xl:w-4 2xl:h-4" />
+          {/* KARTU SALDO KAS MASJID (LEBIH LEGA DENGAN JARAK ANTAR TEKS LEBIH LEBAR) */}
+          <div className="flex-none lg:flex-1 min-h-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-3.5 sm:px-5 lg:px-5 lg:py-4 xl:px-6 xl:py-3.5 2xl:px-7 2xl:py-6 shadow-xl">
+            <div className="flex items-center gap-2.5 2xl:gap-3 text-[#1B5E94]">
+              <div className="w-7 h-7 2xl:w-8 2xl:h-8 rounded-lg bg-[#1B5E94]/10 border border-[#1B5E94]/20 flex items-center justify-center shrink-0">
+                <Wallet className="w-4 h-4 2xl:w-[1.15rem] 2xl:h-[1.15rem]" />
               </div>
-              <span className="text-[11px] sm:text-xs lg:text-[11px] xl:text-[0.72rem] 2xl:text-[0.85rem] font-bold uppercase tracking-wider leading-tight">
+              <span className="text-[11px] sm:text-xs lg:text-[11px] xl:text-[0.78rem] 2xl:text-[0.95rem] font-semibold uppercase tracking-[0.08em] leading-snug">
                 Saldo Kas Masjid Asy-Syifa Muhammadiyah Lamongan
               </span>
             </div>
 
-            <div
-              className="text-[1.75rem] sm:text-3xl lg:text-[2rem] xl:text-[2.25rem] 2xl:text-[2.85rem] font-extrabold text-[#0B2545] mt-2 xl:mt-2.5 2xl:mt-3 leading-none tabular-nums break-words"
-              style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-            >
+            <div className="text-[1.85rem] sm:text-3xl lg:text-[2.1rem] xl:text-[2.35rem] 2xl:text-[3.25rem] font-sans font-bold text-[#0B2545] mt-3 lg:mt-3.5 xl:mt-2.5 2xl:mt-5 leading-none tracking-[-0.025em] tabular-nums break-words">
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
 
-            <div className="w-full h-px bg-[#0B2545]/15 my-2.5 xl:my-3 2xl:my-3.5" />
+            <div className="w-full h-px bg-[#0B2545]/15 my-3 lg:my-3.5 xl:my-2.5 2xl:my-6" />
 
-            <div className="grid grid-cols-2 gap-3 xl:gap-4 2xl:gap-5">
+            <div className="grid grid-cols-2 gap-4 xl:gap-6 2xl:gap-8">
               <div className="min-w-0">
-                <div className="text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-semibold text-[#334E68] leading-tight">
+                <div className="text-xs xl:text-[0.82rem] 2xl:text-[1.02rem] font-medium text-[#334E68] tracking-[0.01em] leading-tight">
                   Total Pemasukan
                 </div>
-                <div className="text-[0.95rem] sm:text-base lg:text-[1.05rem] xl:text-[1.2rem] 2xl:text-[1.5rem] font-extrabold text-[#047857] mt-1 leading-tight tabular-nums break-words">
+                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#047857] mt-1.5 xl:mt-1 2xl:mt-2.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
                   + {formatRupiah(ringkasanKas.totalMasuk)}
                 </div>
               </div>
 
-              <div className="min-w-0 pl-3 xl:pl-4 2xl:pl-5 border-l border-[#0B2545]/15">
-                <div className="text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-semibold text-[#334E68] leading-tight">
+              <div className="min-w-0 pl-4 xl:pl-6 2xl:pl-8 border-l border-[#0B2545]/15">
+                <div className="text-xs xl:text-[0.82rem] 2xl:text-[1.02rem] font-medium text-[#334E68] tracking-[0.01em] leading-tight">
                   Total Debet / Keluar
                 </div>
-                <div className="text-[0.95rem] sm:text-base lg:text-[1.05rem] xl:text-[1.2rem] 2xl:text-[1.5rem] font-extrabold text-[#B91C1C] mt-1 leading-tight tabular-nums break-words">
+                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#B91C1C] mt-1.5 xl:mt-1 2xl:mt-2.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
                   - {formatRupiah(ringkasanKas.totalDebet)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI */}
-          <div className="flex-none lg:flex-1 min-h-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-5 lg:p-3.5 xl:p-4 2xl:p-5 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5 lg:gap-4 xl:gap-5 2xl:gap-7">
+          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI (PADDING ATAS-BAWAH RINGKAS, KONTEN TENGAH) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3 2xl:px-6 2xl:py-3.5 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3 lg:gap-3 xl:gap-3.5 2xl:gap-4">
             {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
-            <div className="w-full sm:w-[44%] shrink-0 flex flex-col items-center justify-center">
+            <div className="shrink-0 max-w-full sm:max-w-[42%] flex flex-col items-center justify-center">
               <div
-                className="w-full aspect-square bg-white p-2 2xl:p-3 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center"
-                style={{ maxWidth: "min(100%, clamp(8.5rem, 28vh, 21.5rem))" }}
+                className="aspect-square max-w-full bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center"
+                style={{ width: "clamp(7rem, 28vh, 19rem)" }}
               >
                 <img
                   src="/qris-infak.png"
@@ -536,30 +532,32 @@ export default function MasjidDisplayPage() {
                   className="w-full h-full object-contain"
                 />
               </div>
-              <span className="mt-2 2xl:mt-2.5 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-extrabold text-[#0B2545] tracking-wide whitespace-nowrap">
+              <span className="mt-1.5 2xl:mt-2 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap">
                 Pindai untuk infak
               </span>
             </div>
 
-            {/* Kanan: Logo Lazismu & Logo BSI rata kiri tanpa garis pemisah */}
-            <div className="w-full max-w-[18rem] sm:max-w-none sm:flex-1 min-w-0 flex flex-col items-start justify-center gap-3 sm:gap-3.5 xl:gap-4 2xl:gap-5">
+            {/* Kanan: Logo Lazismu & Logo BSI rapat ke QR Code, sejajar sisi kiri huruf */}
+            <div className="w-fit max-w-full sm:max-w-[54%] sm:shrink-0 min-w-0 flex flex-col items-start justify-center gap-2 xl:gap-2.5 2xl:gap-3">
               <img
                 src="/logo-lazismu.png"
                 alt="Lazismu RSM Lamongan"
-                className="w-full h-auto object-contain object-left"
+                className="block w-auto h-auto max-w-full object-contain object-left"
                 style={{
-                  maxWidth: "min(80%, 15.5rem)",
-                  maxHeight: "clamp(3.75rem, 12.5vh, 8.75rem)",
+                  maxHeight: "clamp(3.5rem, 11.5vh, 8.25rem)",
+                  maxWidth: "min(100%, 17rem)",
+                  transform: "translateX(" + GESER_KIRI_LAZISMU + ")",
                 }}
               />
 
               <img
                 src="/logo-bsi.png"
                 alt="Bank Syariah Indonesia"
-                className="w-full h-auto object-contain object-left"
+                className="block w-auto h-auto max-w-full object-contain object-left"
                 style={{
-                  maxWidth: "min(100%, 23rem)",
-                  maxHeight: "clamp(4.25rem, 15vh, 10.5rem)",
+                  maxHeight: "clamp(4.25rem, 14vh, 10rem)",
+                  maxWidth: "min(100%, 22rem)",
+                  transform: "translateX(" + GESER_KIRI_BSI + ")",
                 }}
               />
             </div>
@@ -591,13 +589,13 @@ export default function MasjidDisplayPage() {
               >
                 <div
                   className={
-                    "text-xs xl:text-sm 2xl:text-base uppercase tracking-wider font-bold " +
+                    "text-xs xl:text-sm 2xl:text-base uppercase tracking-[0.1em] font-semibold " +
                     (isNext ? "text-[#FFF9D2]" : "text-[#334E68]")
                   }
                 >
                   {item.nama}
                 </div>
-                <div className="text-2xl lg:text-3xl xl:text-[2.15rem] 2xl:text-[2.75rem] font-mono font-extrabold leading-tight mt-0.5">
+                <div className="text-2xl lg:text-3xl xl:text-[2.15rem] 2xl:text-[2.75rem] font-sans font-bold tracking-[-0.02em] tabular-nums leading-tight mt-0.5">
                   {item.waktu}
                 </div>
               </div>
@@ -609,30 +607,48 @@ export default function MasjidDisplayPage() {
       {/* FOOTER */}
       <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-1.5">
         <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 leading-tight">
-          <div className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.35rem] font-bold text-[#0B2545] whitespace-nowrap">
+          <div className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.35rem] font-semibold tracking-[-0.005em] text-[#0B2545] whitespace-nowrap">
             {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
           </div>
           <div
-            className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.3rem] font-semibold text-[#103766] whitespace-nowrap mt-0.5"
-            style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
+            className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.3rem] font-semibold tracking-[0.01em] text-[#103766] whitespace-nowrap mt-0.5"
+            style={{ fontFamily: "var(--font-lora), Georgia, serif" }}
           >
             {bersihkanHijriah(jadwal?.hijriah)}
           </div>
         </div>
 
         <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3 pb-2.5">
-          <div className="animate-marquee text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-bold text-[#0B2545] whitespace-nowrap">
-            {teksBerjalanGabungan}
+          <div className="animate-marquee text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545] whitespace-nowrap">
+            {runningTexts.length > 0 ? (
+              runningTexts.map((r, idx) => (
+                <React.Fragment key={r.id}>
+                  {idx > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block mx-8 lg:mx-10 xl:mx-12 2xl:mx-14 text-[#1B5E94]"
+                    >
+                      ✦
+                    </span>
+                  )}
+                  <span>{r.teks}</span>
+                </React.Fragment>
+              ))
+            ) : (
+              <span>
+                Selamat datang di {settings.nama_masjid} — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.
+              </span>
+            )}
           </div>
         </div>
 
         <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5">
-          <div className="text-xl sm:text-3xl lg:text-4xl xl:text-[2.65rem] 2xl:text-[3.35rem] font-mono font-extrabold text-[#0B2545] leading-none tracking-wide">
+          <div className="text-xl sm:text-3xl lg:text-4xl xl:text-[2.65rem] 2xl:text-[3.35rem] font-sans font-bold tabular-nums text-[#0B2545] leading-none tracking-[-0.02em]">
             {now ? now.toTimeString().slice(0, 8) : "--:--:--"}
           </div>
-          <div className="text-[0.65rem] lg:text-xs xl:text-sm 2xl:text-[0.95rem] uppercase tracking-wider text-[#103766] mt-1 font-bold whitespace-nowrap">
+          <div className="text-[0.65rem] lg:text-xs xl:text-sm 2xl:text-[0.95rem] uppercase tracking-[0.08em] text-[#103766] mt-1 font-semibold whitespace-nowrap">
             Berikutnya:{" "}
-            <span className="text-[#0B2545] font-extrabold">
+            <span className="text-[#0B2545] font-bold tabular-nums tracking-[0.02em]">
               {sholatBerikutnya.nama} ({sholatBerikutnya.waktu})
             </span>
           </div>
