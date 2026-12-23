@@ -182,11 +182,63 @@ function getLabelTipeMedia(tipe: string): string {
   return "Poster Gambar";
 }
 
+/* =========================================================
+   SISTEM TIPOGRAFI TERPUSAT (PROPORSIONAL DI SEMUA HALAMAN)
+   ========================================================= */
+const FONT_DISPLAY_STYLE: React.CSSProperties = {
+  fontFamily: "var(--font-roboto-slab), Georgia, serif",
+};
+
+const PAGE_EYEBROW_CLASS =
+  "text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] leading-none text-[#1B5E94]";
+
+const PAGE_TITLE_CLASS =
+  "text-[1.5rem] sm:text-[1.75rem] lg:text-[2rem] font-extrabold tracking-[-0.02em] leading-[1.2] text-[#0B2545]";
+
+const PAGE_SUBTITLE_CLASS =
+  "text-[13px] sm:text-sm font-normal leading-[1.55] text-[#1E3A5F]";
+
+const SECTION_TITLE_CLASS =
+  "text-[15px] sm:text-base lg:text-[17px] font-bold tracking-[-0.01em] leading-[1.3] text-[#0B2545]";
+
+const CARD_TITLE_CLASS =
+  "text-sm sm:text-[15px] font-bold tracking-[-0.005em] leading-[1.35] text-[#0B2545]";
+
+const CARD_SUBTITLE_CLASS =
+  "text-xs font-medium leading-[1.45] text-[#334E68]";
+
+const KPI_LABEL_CLASS =
+  "text-[11px] sm:text-xs font-bold uppercase tracking-[0.07em] leading-none";
+
+const KPI_HERO_VALUE_CLASS =
+  "text-[1.75rem] sm:text-[2.25rem] lg:text-[2.75rem] font-extrabold tracking-[-0.02em] leading-[1.12] tabular-nums";
+
+const KPI_VALUE_CLASS =
+  "text-[1.35rem] sm:text-[1.75rem] lg:text-[2rem] font-extrabold tracking-[-0.015em] leading-[1.18] tabular-nums text-[#0B2545]";
+
+const BODY_TEXT_CLASS = "text-[13.5px] sm:text-sm leading-[1.5]";
+
+const META_TEXT_CLASS = "text-xs font-medium leading-[1.4] text-[#334E68]";
+
+const TABLE_HEAD_CLASS =
+  "text-[11px] sm:text-xs font-bold uppercase tracking-[0.06em] leading-tight text-[#1B5E94]";
+
+const BADGE_UPPER_CLASS =
+  "text-[10.5px] font-bold uppercase tracking-[0.06em] leading-none";
+
+const BADGE_LABEL_CLASS = "text-[11px] font-semibold leading-none";
+
+const BTN_PRIMARY_TEXT_CLASS =
+  "text-sm font-bold tracking-[0.01em] leading-none";
+
+const FOOTER_TEXT_CLASS =
+  "text-[11.5px] sm:text-xs font-medium tracking-[0.01em] leading-relaxed text-[#0B2545]";
+
 const INPUT_CLASS =
-  "w-full min-w-0 bg-white/90 border border-[#8CC0EB]/80 rounded-xl px-3.5 py-2.5 text-base sm:text-sm text-[#0B2545] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#4688BD]/40 focus:border-[#4688BD] transition";
+  "w-full min-w-0 bg-white/90 border border-[#8CC0EB]/80 rounded-xl px-3.5 py-2.5 text-base sm:text-sm leading-[1.4] text-[#0B2545] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#4688BD]/40 focus:border-[#4688BD] transition";
 
 const LABEL_CLASS =
-  "text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide";
+  "text-xs font-semibold tracking-[0.01em] leading-[1.35] text-[#1E3A5F] block mb-1.5";
 
 const HEADER_TOP_STYLE: React.CSSProperties = {
   background:
@@ -292,7 +344,9 @@ function DateInputDDMMYYYY({
           value={display}
           onChange={handleTextChange}
           onBlur={handleBlur}
-          className={INPUT_CLASS + " pr-10 font-mono font-semibold"}
+          className={
+            INPUT_CLASS + " pr-10 font-mono font-semibold tabular-nums tracking-wider"
+          }
         />
         <button
           type="button"
@@ -818,12 +872,18 @@ export default function AdminMasjidPage() {
 
       if (resultError) {
         const msg = resultError.message.toLowerCase();
-        if (msg.includes("already registered") || msg.includes("already exists")) {
+        if (
+          msg.includes("already registered") ||
+          msg.includes("already exists")
+        ) {
           setAddUserMsg({
             teks: "Email " + emailBaru + " sudah terdaftar.",
             tipe: "error",
           });
-        } else if (msg.includes("signups not allowed") || msg.includes("disabled")) {
+        } else if (
+          msg.includes("signups not allowed") ||
+          msg.includes("disabled")
+        ) {
           setAddUserMsg({
             teks: "Pendaftaran user baru sedang dinonaktifkan di pengaturan Auth Supabase. Aktifkan di Authentication → Providers → Email atau tambahkan user langsung dari dashboard Supabase.",
             tipe: "error",
@@ -1192,16 +1252,19 @@ export default function AdminMasjidPage() {
                 alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
                 className="h-14 sm:h-16 max-w-full w-auto object-contain mix-blend-multiply mb-3"
               />
-              <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] font-bold uppercase tracking-wider">
+              <h1
+                className="text-[1.4rem] sm:text-[1.6rem] font-extrabold tracking-[-0.02em] leading-[1.2] text-[#0B2545]"
+                style={FONT_DISPLAY_STYLE}
+              >
                 Panel Administrator
-              </span>
-              <p className="text-xs sm:text-sm text-[#334E68] mt-2">
+              </h1>
+              <p className="text-[13px] sm:text-sm font-normal leading-[1.55] text-[#334E68] mt-1.5 max-w-sm">
                 Masuk dengan akun Takmir untuk mengakses Dashboard Masjid Asy-Syifa&apos; Lamongan.
               </p>
             </div>
 
             {authError && (
-              <div className="flex items-center gap-2 bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs sm:text-sm p-3 rounded-xl font-medium">
+              <div className="flex items-center gap-2 bg-[#FFF7ED] border border-[#FED7AA] text-[#C2410C] text-xs sm:text-[13px] p-3 rounded-xl font-medium leading-[1.45]">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{authError}</span>
               </div>
@@ -1241,7 +1304,10 @@ export default function AdminMasjidPage() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-3 rounded-xl shadow-lg transition cursor-pointer"
+              className={
+                "w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white py-3.5 rounded-xl shadow-lg transition cursor-pointer " +
+                BTN_PRIMARY_TEXT_CLASS
+              }
             >
               {loggingIn ? "Memeriksa akun..." : "Masuk Dashboard Admin"}
             </button>
@@ -1256,7 +1322,7 @@ export default function AdminMasjidPage() {
             style={FOOTER_GRADIENT_STYLE}
           />
           <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
-            <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
+            <p className={FOOTER_TEXT_CLASS}>
               Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
             </p>
           </div>
@@ -1388,7 +1454,11 @@ export default function AdminMasjidPage() {
               onClick={() => {
                 if (isSuperAdmin) pilihMenu("ringkasan");
               }}
-              title={isSuperAdmin ? "Kembali ke Dashboard Masjid" : "Dashboard Masjid"}
+              title={
+                isSuperAdmin
+                  ? "Kembali ke Dashboard Masjid"
+                  : "Dashboard Masjid"
+              }
               className={
                 "flex items-center gap-3 min-w-0 text-left " +
                 (isSuperAdmin ? "cursor-pointer" : "cursor-default")
@@ -1402,14 +1472,12 @@ export default function AdminMasjidPage() {
               <div className="hidden md:block h-8 w-px bg-[#0B2545]/20 shrink-0" />
               <div className="hidden md:block min-w-0">
                 <div
-                  className="text-sm font-bold text-[#0B2545] leading-tight"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
+                  className="text-sm lg:text-[15px] font-bold tracking-[-0.01em] text-[#0B2545] leading-tight"
+                  style={FONT_DISPLAY_STYLE}
                 >
                   {isSuperAdmin ? "Panel Administrator" : "Dashboard Masjid"}
                 </div>
-                <div className="text-xs font-semibold text-[#103766] truncate">
+                <div className="text-[11.5px] lg:text-xs font-medium text-[#103766] leading-tight mt-0.5 truncate">
                   {isSuperAdmin ? labelSubHeader : userEmail}
                 </div>
               </div>
@@ -1460,10 +1528,10 @@ export default function AdminMasjidPage() {
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-bold text-[#0B2545] truncate">
+                      <div className="text-xs font-bold leading-snug text-[#0B2545] truncate">
                         {userEmail}
                       </div>
-                      <div className="text-[11px] font-semibold text-[#1B5E94]">
+                      <div className="text-[11px] font-medium leading-tight text-[#1B5E94]">
                         {isSuperAdmin ? "Admin Utama" : "Akses Dashboard"}
                       </div>
                     </div>
@@ -1476,7 +1544,7 @@ export default function AdminMasjidPage() {
                       type="button"
                       role="menuitem"
                       onClick={bukaModalTambahUser}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#0B2545] hover:bg-[#E6F1FA] transition cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-semibold leading-none text-[#0B2545] hover:bg-[#E6F1FA] transition cursor-pointer"
                     >
                       <UserPlus className="w-4 h-4 text-[#1B5E94] shrink-0" />
                       <span>Tambah User</span>
@@ -1487,7 +1555,7 @@ export default function AdminMasjidPage() {
                     type="button"
                     role="menuitem"
                     onClick={handleLogout}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-[#C2410C] hover:bg-[#FFF7ED] transition cursor-pointer"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13.5px] font-semibold leading-none text-[#C2410C] hover:bg-[#FFF7ED] transition cursor-pointer"
                   >
                     <LogOut className="w-4 h-4 text-[#D85F2A] shrink-0" />
                     <span>Logout</span>
@@ -1572,12 +1640,12 @@ export default function AdminMasjidPage() {
                   <LayoutDashboard className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold leading-tight truncate">
+                  <div className="text-[13.5px] font-bold tracking-[-0.005em] leading-tight truncate">
                     Dashboard Masjid
                   </div>
                   <div
                     className={
-                      "text-[11px] truncate mt-0.5 " +
+                      "text-[11px] font-normal leading-[1.35] truncate mt-0.5 " +
                       (activeTab === "ringkasan"
                         ? "text-white/85"
                         : "text-[#334E68]")
@@ -1611,12 +1679,12 @@ export default function AdminMasjidPage() {
                   <Wallet className="w-4 h-4" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold leading-tight truncate">
+                  <div className="text-[13.5px] font-bold tracking-[-0.005em] leading-tight truncate">
                     Keuangan &amp; Grafik Kas
                   </div>
                   <div
                     className={
-                      "text-[11px] truncate mt-0.5 " +
+                      "text-[11px] font-normal leading-[1.35] truncate mt-0.5 " +
                       (activeTab === "kas" ? "text-white/85" : "text-[#334E68]")
                     }
                   >
@@ -1625,7 +1693,7 @@ export default function AdminMasjidPage() {
                 </div>
                 <span
                   className={
-                    "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
+                    "px-2 py-1 rounded-full text-[11px] font-bold leading-none tabular-nums shrink-0 " +
                     (activeTab === "kas"
                       ? "bg-white/25 text-white"
                       : "bg-[#4688BD]/15 text-[#1B5E94]")
@@ -1660,10 +1728,10 @@ export default function AdminMasjidPage() {
                     <Tv className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold leading-tight truncate">
+                    <div className="text-[13.5px] font-bold tracking-[-0.005em] leading-tight truncate">
                       Pengaturan Display Masjid
                     </div>
-                    <div className="text-[11px] text-[#334E68] truncate mt-0.5">
+                    <div className="text-[11px] font-normal leading-[1.35] text-[#334E68] truncate mt-0.5">
                       Identitas, media &amp; running text
                     </div>
                   </div>
@@ -1713,12 +1781,12 @@ export default function AdminMasjidPage() {
                               <SubIcon className="w-4 h-4" />
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-[13px] font-bold leading-tight truncate">
+                              <div className="text-[13px] font-semibold leading-tight truncate">
                                 {sub.label}
                               </div>
                               <div
                                 className={
-                                  "text-[11px] truncate mt-0.5 " +
+                                  "text-[11px] font-normal leading-[1.35] truncate mt-0.5 " +
                                   (subAktif
                                     ? "text-white/85"
                                     : "text-[#334E68]")
@@ -1730,7 +1798,7 @@ export default function AdminMasjidPage() {
                             {sub.count !== null && (
                               <span
                                 className={
-                                  "px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums shrink-0 " +
+                                  "px-2 py-1 rounded-full text-[11px] font-bold leading-none tabular-nums shrink-0 " +
                                   (subAktif
                                     ? "bg-white/25 text-white"
                                     : "bg-[#4688BD]/15 text-[#1B5E94]")
@@ -1754,7 +1822,7 @@ export default function AdminMasjidPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 tabIndex={menuOpen ? 0 : -1}
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#1B5E94] hover:bg-[#144770] text-white py-2.5 px-4 rounded-xl text-xs font-bold shadow-sm transition"
+                className="w-full inline-flex items-center justify-center gap-2 bg-[#1B5E94] hover:bg-[#144770] text-white py-2.5 px-4 rounded-xl text-xs font-bold leading-none tracking-[0.01em] shadow-sm transition"
               >
                 <Tv className="w-4 h-4" /> Buka Layar Display
               </a>
@@ -1762,7 +1830,7 @@ export default function AdminMasjidPage() {
                 type="button"
                 tabIndex={menuOpen ? 0 : -1}
                 onClick={handleLogout}
-                className="w-full inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] py-2.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 bg-white/90 hover:bg-[#FFF7ED] hover:text-[#C2410C] hover:border-[#FED7AA] border border-[#8CC0EB] text-[#0B2545] py-2.5 px-4 rounded-xl text-xs font-semibold leading-none transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" /> Keluar Akun
               </button>
@@ -1797,14 +1865,12 @@ export default function AdminMasjidPage() {
                 <div className="min-w-0">
                   <h2
                     id="modal-tambah-user-title"
-                    className="text-base sm:text-lg font-extrabold text-[#0B2545] leading-tight"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
+                    className={SECTION_TITLE_CLASS}
+                    style={FONT_DISPLAY_STYLE}
                   >
                     Tambah User Baru
                   </h2>
-                  <p className="text-[11px] sm:text-xs text-[#334E68] mt-0.5">
+                  <p className={CARD_SUBTITLE_CLASS + " mt-0.5"}>
                     User baru hanya dapat melihat halaman Dashboard Masjid.
                   </p>
                 </div>
@@ -1822,7 +1888,7 @@ export default function AdminMasjidPage() {
             {addUserMsg && (
               <div
                 className={
-                  "flex items-start gap-2 text-xs sm:text-sm p-3 rounded-xl font-medium border " +
+                  "flex items-start gap-2 text-xs sm:text-[13px] p-3 rounded-xl font-medium leading-[1.45] border " +
                   (addUserMsg.tipe === "sukses"
                     ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]"
                     : "bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]")
@@ -1833,7 +1899,7 @@ export default function AdminMasjidPage() {
                 ) : (
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#EA580C]" />
                 )}
-                <span className="leading-snug">{addUserMsg.teks}</span>
+                <span>{addUserMsg.teks}</span>
               </div>
             )}
 
@@ -1919,14 +1985,17 @@ export default function AdminMasjidPage() {
               <button
                 type="button"
                 onClick={() => setShowAddUserModal(false)}
-                className="px-4 py-2.5 rounded-xl bg-white border border-[#8CC0EB] text-[#0B2545] hover:bg-[#F0EFE0] text-sm font-semibold transition cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-white border border-[#8CC0EB] text-[#0B2545] hover:bg-[#F0EFE0] text-[13px] sm:text-sm font-semibold leading-none transition cursor-pointer"
               >
                 Tutup
               </button>
               <button
                 type="submit"
                 disabled={addingUser}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white text-sm font-bold inline-flex items-center gap-1.5 shadow-md transition cursor-pointer"
+                className={
+                  "px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white inline-flex items-center gap-1.5 shadow-md transition cursor-pointer " +
+                  BTN_PRIMARY_TEXT_CLASS
+                }
               >
                 <UserPlus className="w-4 h-4" />
                 {addingUser ? "Menambahkan..." : "Buat Akun User"}
@@ -1940,7 +2009,7 @@ export default function AdminMasjidPage() {
       {notif && (
         <div
           className={
-            "fixed top-[4.25rem] sm:top-20 left-3 right-3 sm:left-auto sm:right-6 lg:right-8 sm:max-w-md z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold shadow-xl border backdrop-blur-md " +
+            "fixed top-[4.25rem] sm:top-20 left-3 right-3 sm:left-auto sm:right-6 lg:right-8 sm:max-w-md z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl text-xs sm:text-[13px] font-semibold leading-[1.45] shadow-xl border backdrop-blur-md " +
             (notif.tipe === "sukses"
               ? "bg-[#ECFDF5]/95 border-[#A7F3D0] text-[#047857]"
               : "bg-[#FFF7ED]/95 border-[#FED7AA] text-[#C2410C]")
@@ -1961,15 +2030,10 @@ export default function AdminMasjidPage() {
         {activeTab === "ringkasan" && (
           <section className="space-y-4 sm:space-y-5">
             <div className="space-y-1">
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545] leading-tight"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
+              <h1 className={PAGE_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                 Dashboard Masjid
               </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+              <p className={PAGE_SUBTITLE_CLASS}>
                 {isSuperAdmin
                   ? (tanggalHariIniText || "Laporan saldo kas terkini") +
                     " — gunakan tombol menu (☰) di kiri atas untuk mengelola data."
@@ -1990,19 +2054,24 @@ export default function AdminMasjidPage() {
               />
               <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-5">
                 <div className="min-w-0 flex-1">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-white/95 text-[11px] sm:text-xs font-bold uppercase tracking-wider">
+                  <div
+                    className={
+                      "inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 text-white/95 " +
+                      KPI_LABEL_CLASS
+                    }
+                  >
                     <Landmark className="w-3.5 h-3.5 shrink-0" />
                     Saldo Kas Masjid
                   </div>
                   <div
-                    className="text-[1.65rem] sm:text-4xl lg:text-5xl font-extrabold mt-2.5 sm:mt-3 leading-tight tabular-nums tracking-tight break-words drop-shadow-sm"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
+                    className={
+                      KPI_HERO_VALUE_CLASS + " mt-3 break-words drop-shadow-sm"
+                    }
+                    style={FONT_DISPLAY_STYLE}
                   >
                     {formatRupiah(ringkasanKas.saldoAkhir)}
                   </div>
-                  <p className="text-xs sm:text-sm text-white/85 mt-2 font-medium">
+                  <p className="text-xs sm:text-[13px] font-normal leading-[1.5] text-white/85 mt-2">
                     Akumulasi dari {kasList.length} transaksi tercatat (Total Pemasukan − Total Pengeluaran)
                   </p>
                 </div>
@@ -2016,18 +2085,16 @@ export default function AdminMasjidPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
               <div className="bg-white/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 shadow-lg flex items-center justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] sm:text-xs font-bold text-[#19876A] uppercase tracking-wider">
+                  <div className={KPI_LABEL_CLASS + " text-[#19876A]"}>
                     Total Pemasukan
                   </div>
                   <div
-                    className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-[#0B2545] mt-1.5 sm:mt-2 leading-tight tabular-nums break-words"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
+                    className={KPI_VALUE_CLASS + " mt-2 break-words"}
+                    style={FONT_DISPLAY_STYLE}
                   >
                     {formatRupiah(ringkasanKas.totalMasuk)}
                   </div>
-                  <p className="text-xs sm:text-sm text-[#334E68] mt-1 font-medium">
+                  <p className={META_TEXT_CLASS + " mt-1.5 tabular-nums"}>
                     {ringkasanKas.jumlahMasuk} transaksi pemasukan
                   </p>
                 </div>
@@ -2038,18 +2105,16 @@ export default function AdminMasjidPage() {
 
               <div className="bg-white/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-7 shadow-lg flex items-center justify-between gap-3 sm:gap-4">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] sm:text-xs font-bold text-[#D85F2A] uppercase tracking-wider">
+                  <div className={KPI_LABEL_CLASS + " text-[#D85F2A]"}>
                     Total Pengeluaran
                   </div>
                   <div
-                    className="text-xl sm:text-3xl lg:text-4xl font-extrabold text-[#0B2545] mt-1.5 sm:mt-2 leading-tight tabular-nums break-words"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
+                    className={KPI_VALUE_CLASS + " mt-2 break-words"}
+                    style={FONT_DISPLAY_STYLE}
                   >
                     {formatRupiah(ringkasanKas.totalKeluar)}
                   </div>
-                  <p className="text-xs sm:text-sm text-[#334E68] mt-1 font-medium">
+                  <p className={META_TEXT_CLASS + " mt-1.5 tabular-nums"}>
                     {ringkasanKas.jumlahKeluar} transaksi pengeluaran
                   </p>
                 </div>
@@ -2062,10 +2127,10 @@ export default function AdminMasjidPage() {
             {/* Proporsi Arus Kas */}
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-5 shadow-md space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#0B2545] uppercase tracking-wider">
+                <span className={KPI_LABEL_CLASS + " text-[#0B2545]"}>
                   Proporsi Arus Kas
                 </span>
-                <span className="text-[11px] sm:text-xs font-semibold text-[#334E68]">
+                <span className={META_TEXT_CLASS + " tabular-nums"}>
                   {kasList.length} transaksi
                 </span>
               </div>
@@ -2083,11 +2148,11 @@ export default function AdminMasjidPage() {
                   />
                 )}
               </div>
-              <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold">
-                <span className="text-[#19876A] tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold leading-none tabular-nums">
+                <span className="text-[#19876A]">
                   Pemasukan: {ringkasanKas.persenMasuk}%
                 </span>
-                <span className="text-[#D85F2A] tabular-nums">
+                <span className="text-[#D85F2A]">
                   Pengeluaran: {ringkasanKas.persenKeluar}%
                 </span>
               </div>
@@ -2101,16 +2166,11 @@ export default function AdminMasjidPage() {
         {/* HALAMAN 2: KEUANGAN & GRAFIK KAS (KHUSUS adminmasjid@rsml.com) */}
         {isSuperAdmin && activeTab === "kas" && (
           <div className="space-y-4 sm:space-y-5">
-            <div className="space-y-0.5">
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
+            <div className="space-y-1">
+              <h1 className={PAGE_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                 Keuangan &amp; Grafik Kas
               </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+              <p className={PAGE_SUBTITLE_CLASS}>
                 Tambahkan atau hapus transaksi pemasukan dan pengeluaran masjid. Perubahan langsung tersinkron ke layar TV.
               </p>
             </div>
@@ -2119,16 +2179,11 @@ export default function AdminMasjidPage() {
               onSubmit={tambahKas}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#0B2545]/10">
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#0B2545]/10">
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Catat Transaksi Kas Baru
                 </h2>
-                <span className="text-[11px] font-semibold text-[#1B5E94]">
+                <span className="text-[11px] sm:text-xs font-medium text-[#1B5E94]">
                   Sinkron otomatis ke grafik &amp; display TV
                 </span>
               </div>
@@ -2188,10 +2243,10 @@ export default function AdminMasjidPage() {
                     placeholder="500000"
                     value={nominalKas}
                     onChange={(e) => setNominalKas(e.target.value)}
-                    className={INPUT_CLASS + " font-mono font-bold"}
+                    className={INPUT_CLASS + " font-semibold tabular-nums"}
                   />
                   {Number(nominalKas) > 0 && (
-                    <span className="block text-[11px] font-semibold text-[#1B5E94] mt-1 tabular-nums">
+                    <span className="block text-[11.5px] font-semibold text-[#1B5E94] mt-1 tabular-nums">
                       {formatRupiah(Number(nominalKas))}
                     </span>
                   )}
@@ -2217,7 +2272,10 @@ export default function AdminMasjidPage() {
                   <button
                     type="submit"
                     disabled={savingKas}
-                    className="w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold py-3 sm:py-2.5 px-4 rounded-xl text-sm inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
+                    className={
+                      "w-full bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white py-3 px-4 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer " +
+                      BTN_PRIMARY_TEXT_CLASS
+                    }
                   >
                     <Plus className="w-4 h-4" />
                     {savingKas ? "Menyimpan..." : "Simpan Transaksi"}
@@ -2230,23 +2288,18 @@ export default function AdminMasjidPage() {
             <div className="relative bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl shadow-md">
               <div className="px-4 sm:px-5 py-3.5 rounded-t-2xl border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3
-                    className="text-sm sm:text-base font-bold text-[#0B2545]"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
-                  >
+                  <h3 className={CARD_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                     Riwayat Transaksi Kas
                   </h3>
-                  <p className="text-[11px] sm:text-xs font-medium text-[#334E68]">
+                  <p className={CARD_SUBTITLE_CLASS + " mt-0.5"}>
                     Menampilkan{" "}
-                    <strong className="text-[#0B2545]">
+                    <strong className="font-bold text-[#0B2545]">
                       {filterJenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"}
                     </strong>{" "}
                     • {labelPeriodeAktif}
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-bold tabular-nums shrink-0">
+                <span className="px-2.5 py-1.5 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] sm:text-xs font-bold leading-none tabular-nums shrink-0">
                   {kasTerfilter.length} transaksi
                 </span>
               </div>
@@ -2256,7 +2309,7 @@ export default function AdminMasjidPage() {
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4">
                   {/* Kiri: Jenis Riwayat */}
                   <div className="space-y-1.5 shrink-0">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#1E3A5F]">
                       <Filter className="w-3.5 h-3.5 text-[#1B5E94]" />
                       Jenis Riwayat
                     </div>
@@ -2265,7 +2318,7 @@ export default function AdminMasjidPage() {
                         type="button"
                         onClick={() => setFilterJenis("pemasukan")}
                         className={
-                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
+                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold leading-none transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
                           (filterJenis === "pemasukan"
                             ? "bg-[#19876A] text-white shadow-sm"
                             : "text-[#1E3A5F] hover:bg-[#ECFDF5] hover:text-[#19876A]")
@@ -2278,7 +2331,7 @@ export default function AdminMasjidPage() {
                         type="button"
                         onClick={() => setFilterJenis("pengeluaran")}
                         className={
-                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
+                          "flex-1 sm:flex-none px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold leading-none transition cursor-pointer inline-flex items-center justify-center gap-1.5 " +
                           (filterJenis === "pengeluaran"
                             ? "bg-[#D85F2A] text-white shadow-sm"
                             : "text-[#1E3A5F] hover:bg-[#FFF7ED] hover:text-[#D85F2A]")
@@ -2295,7 +2348,7 @@ export default function AdminMasjidPage() {
                     ref={filterPopoverRef}
                     className="relative space-y-1.5 shrink-0"
                   >
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A5F] uppercase tracking-wider">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#1E3A5F]">
                       <Calendar className="w-3.5 h-3.5 text-[#1B5E94]" />
                       Filter Periode
                     </div>
@@ -2316,7 +2369,7 @@ export default function AdminMasjidPage() {
                             aria-expanded={isPopoverOpen}
                             onClick={() => handleKlikModePeriode(mode.id)}
                             className={
-                              "flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition cursor-pointer inline-flex items-center justify-center gap-1 " +
+                              "flex-1 sm:flex-none px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-[13px] font-semibold leading-none transition cursor-pointer inline-flex items-center justify-center gap-1 " +
                               (isModeAktif
                                 ? "bg-[#1B5E94] text-white shadow-sm"
                                 : "text-[#1E3A5F] hover:bg-[#8CC0EB]/25")
@@ -2339,7 +2392,7 @@ export default function AdminMasjidPage() {
                       <div className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 z-30 w-full sm:w-[22rem] bg-[#FDFCF7]/98 backdrop-blur-xl border border-[#8CC0EB] rounded-2xl shadow-2xl p-4 space-y-3.5">
                         {openFilterPopover === "tanggal" && (
                           <>
-                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                            <div className="text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#1B5E94]">
                               Rentang Tanggal (dd/mm/yyyy)
                             </div>
                             <div className="space-y-3">
@@ -2359,7 +2412,7 @@ export default function AdminMasjidPage() {
 
                         {openFilterPopover === "bulan" && (
                           <>
-                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                            <div className="text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#1B5E94]">
                               Pilih Bulan &amp; Tahun
                             </div>
                             <div className="grid grid-cols-2 gap-3">
@@ -2401,7 +2454,7 @@ export default function AdminMasjidPage() {
 
                         {openFilterPopover === "tahun" && (
                           <>
-                            <div className="text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
+                            <div className="text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#1B5E94]">
                               Pilih Tahun
                             </div>
                             <div>
@@ -2427,7 +2480,7 @@ export default function AdminMasjidPage() {
                           <button
                             type="button"
                             onClick={() => setOpenFilterPopover(null)}
-                            className="px-4 py-1.5 rounded-lg bg-[#1B5E94] hover:bg-[#144770] text-white text-xs font-bold transition cursor-pointer"
+                            className="px-4 py-2 rounded-lg bg-[#1B5E94] hover:bg-[#144770] text-white text-xs font-bold leading-none transition cursor-pointer"
                           >
                             Selesai
                           </button>
@@ -2440,12 +2493,20 @@ export default function AdminMasjidPage() {
 
               {/* LANGSUNG TABEL / KARTU RINCIAN RIWAYAT TRANSAKSI KAS */}
               {kasTerfilter.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm text-[#334E68]">
+                <div
+                  className={
+                    "px-4 py-10 text-center text-[#334E68] " + BODY_TEXT_CLASS
+                  }
+                >
                   Belum ada transaksi{" "}
-                  <strong>
+                  <strong className="font-semibold text-[#0B2545]">
                     {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
                   </strong>{" "}
-                  pada periode <strong>{labelPeriodeAktif}</strong>.
+                  pada periode{" "}
+                  <strong className="font-semibold text-[#0B2545]">
+                    {labelPeriodeAktif}
+                  </strong>
+                  .
                 </div>
               ) : (
                 <>
@@ -2462,12 +2523,14 @@ export default function AdminMasjidPage() {
                         <div key={k.id} className="p-4 space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <span className="text-xs font-bold text-[#1E3A5F] tabular-nums">
+                              <span className="text-xs font-semibold text-[#1E3A5F] tabular-nums">
                                 {k.tanggal}
                               </span>
                               <span
                                 className={
-                                  "px-2 py-0.5 rounded-full text-[10px] font-bold border " +
+                                  "px-2 py-1 rounded-full border " +
+                                  BADGE_UPPER_CLASS +
+                                  " " +
                                   (isMasuk
                                     ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
                                     : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
@@ -2494,13 +2557,20 @@ export default function AdminMasjidPage() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <p className="text-sm text-[#0B2545] font-medium break-words leading-snug">
+                            <p
+                              className={
+                                BODY_TEXT_CLASS +
+                                " font-medium text-[#0B2545] break-words"
+                              }
+                            >
                               {uraianText}
                             </p>
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                               <span
                                 className={
-                                  "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " +
+                                  "px-2.5 py-1 rounded-full " +
+                                  BADGE_LABEL_CLASS +
+                                  " " +
                                   getKategoriBadgeClass(
                                     String(k.kategori || "")
                                   )
@@ -2510,7 +2580,7 @@ export default function AdminMasjidPage() {
                               </span>
                               <span
                                 className={
-                                  "text-sm font-mono font-extrabold tabular-nums " +
+                                  "text-sm font-bold tabular-nums " +
                                   (isMasuk
                                     ? "text-[#19876A]"
                                     : "text-[#D85F2A]")
@@ -2528,8 +2598,8 @@ export default function AdminMasjidPage() {
 
                   {/* Tampilan Tabel Penuh untuk Tablet & Desktop (>= md) */}
                   <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-left text-sm min-w-[680px]">
-                      <thead className="bg-[#8CC0EB]/20 text-[#1B5E94] text-xs uppercase font-bold">
+                    <table className="w-full text-left min-w-[680px]">
+                      <thead className={"bg-[#8CC0EB]/20 " + TABLE_HEAD_CLASS}>
                         <tr>
                           <th className="px-4 py-3">Tanggal</th>
                           <th className="px-4 py-3">Jenis</th>
@@ -2552,13 +2622,15 @@ export default function AdminMasjidPage() {
                               key={k.id}
                               className="hover:bg-[#F0EFE0]/60 transition"
                             >
-                              <td className="px-4 py-3 whitespace-nowrap font-medium text-[#1E3A5F] tabular-nums">
+                              <td className="px-4 py-3 whitespace-nowrap text-[13px] font-medium text-[#1E3A5F] tabular-nums">
                                 {k.tanggal}
                               </td>
                               <td className="px-4 py-3 whitespace-nowrap">
                                 <span
                                   className={
-                                    "px-2.5 py-0.5 rounded-full text-[11px] font-bold border " +
+                                    "px-2.5 py-1 rounded-full border " +
+                                    BADGE_UPPER_CLASS +
+                                    " " +
                                     (isMasuk
                                       ? "bg-[#ECFDF5] border-[#A7F3D0] text-[#19876A]"
                                       : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
@@ -2570,7 +2642,9 @@ export default function AdminMasjidPage() {
                               <td className="px-4 py-3 whitespace-nowrap">
                                 <span
                                   className={
-                                    "px-2.5 py-0.5 rounded-full text-[11px] font-semibold " +
+                                    "px-2.5 py-1 rounded-full " +
+                                    BADGE_LABEL_CLASS +
+                                    " " +
                                     getKategoriBadgeClass(
                                       String(k.kategori || "")
                                     )
@@ -2580,14 +2654,17 @@ export default function AdminMasjidPage() {
                                 </span>
                               </td>
                               <td
-                                className="px-4 py-3 text-[#334E68] max-w-md xl:max-w-xl break-words"
+                                className={
+                                  "px-4 py-3 text-[#334E68] max-w-md xl:max-w-xl break-words " +
+                                  BODY_TEXT_CLASS
+                                }
                                 title={uraianText}
                               >
                                 {uraianText}
                               </td>
                               <td
                                 className={
-                                  "px-4 py-3 font-mono font-extrabold text-right whitespace-nowrap tabular-nums " +
+                                  "px-4 py-3 text-[13.5px] font-bold text-right whitespace-nowrap tabular-nums " +
                                   (isMasuk
                                     ? "text-[#19876A]"
                                     : "text-[#D85F2A]")
@@ -2624,9 +2701,9 @@ export default function AdminMasjidPage() {
 
               {/* TOTAL HASIL FILTER (DI SMARTPHONE: RINGKASAN TRANSAKSI DI PALING BAWAH DI BAWAH TOTAL) */}
               <div className="px-4 sm:px-5 py-4 rounded-b-2xl bg-[#F0EFE0]/70 border-t border-[#0B2545]/10 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="text-xs sm:text-sm font-semibold text-[#334E68] text-center sm:text-left">
+                <div className="text-xs sm:text-[13px] font-medium leading-[1.45] text-[#334E68] text-center sm:text-left">
                   Ringkasan {kasTerfilter.length} transaksi{" "}
-                  <strong className="text-[#0B2545]">
+                  <strong className="font-semibold text-[#0B2545]">
                     {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
                   </strong>{" "}
                   • {labelPeriodeAktif}
@@ -2639,11 +2716,14 @@ export default function AdminMasjidPage() {
                       : "bg-[#FFF7ED] border-[#FED7AA] text-[#D85F2A]")
                   }
                 >
-                  <span className="text-xs font-bold uppercase tracking-wider">
+                  <span className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.06em] leading-none">
                     Total{" "}
                     {filterJenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"}
                   </span>
-                  <span className="text-sm sm:text-base lg:text-lg font-mono font-extrabold tabular-nums">
+                  <span
+                    className="text-[15px] sm:text-base lg:text-[19px] font-extrabold leading-none tabular-nums"
+                    style={FONT_DISPLAY_STYLE}
+                  >
                     {formatRupiah(totalTerfilter)}
                   </span>
                 </div>
@@ -2655,32 +2735,20 @@ export default function AdminMasjidPage() {
         {/* SUB-MENU PENGATURAN DISPLAY MASJID 1: IDENTITAS & LOKASI KHGT */}
         {isSuperAdmin && activeTab === "pengaturan" && (
           <form onSubmit={simpanPengaturan} className="space-y-4">
-            <div className="space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
-                Pengaturan Display Masjid
-              </p>
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
+            <div className="space-y-1">
+              <p className={PAGE_EYEBROW_CLASS}>Pengaturan Display Masjid</p>
+              <h1 className={PAGE_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                 Identitas &amp; KHGT
               </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+              <p className={PAGE_SUBTITLE_CLASS}>
                 Atur nama masjid, titik koordinat jadwal sholat Muhammadiyah, jeda iqomah, dan durasi slide.
               </p>
             </div>
 
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-[#0B2545]/10">
                 <Settings className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Identitas Masjid
                 </h2>
               </div>
@@ -2711,14 +2779,9 @@ export default function AdminMasjidPage() {
             </div>
 
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-[#0B2545]/10">
                 <MapPin className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Titik Koordinat Jadwal Sholat (KHGT Muhammadiyah)
                 </h2>
               </div>
@@ -2735,7 +2798,10 @@ export default function AdminMasjidPage() {
                   type="button"
                   onClick={handleCariKota}
                   disabled={mencariKota}
-                  className="w-full sm:w-auto bg-[#1B5E94] hover:bg-[#144770] disabled:opacity-70 text-white px-5 py-2.5 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer shrink-0"
+                  className={
+                    "w-full sm:w-auto bg-[#1B5E94] hover:bg-[#144770] disabled:opacity-70 text-white px-5 py-3 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer shrink-0 " +
+                    BTN_PRIMARY_TEXT_CLASS
+                  }
                 >
                   <Search className="w-4 h-4" />
                   {mencariKota ? "Mencari..." : "Cari Lokasi"}
@@ -2757,12 +2823,12 @@ export default function AdminMasjidPage() {
                         });
                         setHasilKota([]);
                       }}
-                      className="w-full text-left text-xs bg-[#F0EFE0]/80 hover:bg-[#8CC0EB]/30 p-3 rounded-xl border border-[#8CC0EB]/70 text-[#0B2545] transition cursor-pointer break-words"
+                      className="w-full text-left text-xs sm:text-[13px] leading-[1.45] bg-[#F0EFE0]/80 hover:bg-[#8CC0EB]/30 p-3 rounded-xl border border-[#8CC0EB]/70 text-[#0B2545] transition cursor-pointer break-words"
                     >
-                      <strong className="text-[#0B2545]">
+                      <strong className="font-semibold text-[#0B2545]">
                         {lok.display_name}
                       </strong>{" "}
-                      <span className="text-[#334E68] font-mono">
+                      <span className="font-mono text-xs tabular-nums text-[#334E68]">
                         ({lok.lat}, {lok.lng})
                       </span>
                     </button>
@@ -2770,28 +2836,23 @@ export default function AdminMasjidPage() {
                 </div>
               )}
 
-              <div className="bg-[#F0EFE0]/85 border border-[#8CC0EB]/60 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs text-[#1E3A5F] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-1">
+              <div className="bg-[#F0EFE0]/85 border border-[#8CC0EB]/60 rounded-xl px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] leading-[1.45] text-[#1E3A5F] flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-3 gap-y-1">
                 <span className="break-words">
                   Lokasi Aktif:{" "}
-                  <strong className="text-[#0B2545]">
+                  <strong className="font-semibold text-[#0B2545]">
                     {settings.lokasi_nama}
                   </strong>
                 </span>
-                <span className="font-mono text-[#334E68]">
+                <span className="font-mono text-xs tabular-nums text-[#334E68]">
                   Lat: {settings.lat} | Lng: {settings.lng}
                 </span>
               </div>
             </div>
 
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#0B2545]/10">
+              <div className="flex items-center gap-2 pb-2.5 border-b border-[#0B2545]/10">
                 <Clock className="w-4 h-4 text-[#1B5E94] shrink-0" />
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Jeda Iqomah &amp; Durasi Slide
                 </h2>
               </div>
@@ -2806,9 +2867,7 @@ export default function AdminMasjidPage() {
                   { key: "durasi_slide_detik", label: "Durasi Slide (Dtk)" },
                 ].map((field) => (
                   <div key={field.key}>
-                    <label className="text-[11px] sm:text-xs font-bold text-[#1E3A5F] block mb-1.5 tracking-wide">
-                      {field.label}
-                    </label>
+                    <label className={LABEL_CLASS}>{field.label}</label>
                     <input
                       type="number"
                       min={0}
@@ -2821,7 +2880,7 @@ export default function AdminMasjidPage() {
                           [field.key]: Number(e.target.value) || 0,
                         })
                       }
-                      className={INPUT_CLASS + " font-mono font-bold"}
+                      className={INPUT_CLASS + " font-semibold tabular-nums"}
                     />
                   </div>
                 ))}
@@ -2832,7 +2891,10 @@ export default function AdminMasjidPage() {
               <button
                 type="submit"
                 disabled={savingSettings}
-                className="w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-6 py-3 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg transition cursor-pointer"
+                className={
+                  "w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white px-6 py-3.5 rounded-xl inline-flex items-center justify-center gap-2 shadow-lg transition cursor-pointer " +
+                  BTN_PRIMARY_TEXT_CLASS
+                }
               >
                 <Save className="w-4 h-4" />
                 {savingSettings ? "Menyimpan..." : "Simpan Pengaturan"}
@@ -2844,19 +2906,12 @@ export default function AdminMasjidPage() {
         {/* SUB-MENU PENGATURAN DISPLAY MASJID 2: POSTER & VIDEO */}
         {isSuperAdmin && activeTab === "media" && (
           <div className="space-y-4 sm:space-y-5">
-            <div className="space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
-                Pengaturan Display Masjid
-              </p>
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
+            <div className="space-y-1">
+              <p className={PAGE_EYEBROW_CLASS}>Pengaturan Display Masjid</p>
+              <h1 className={PAGE_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                 Poster &amp; Video
               </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+              <p className={PAGE_SUBTITLE_CLASS}>
                 Kelola flyer gambar dan tautan video YouTube yang tampil bergantian di sisi kiri layar TV.
               </p>
             </div>
@@ -2865,16 +2920,11 @@ export default function AdminMasjidPage() {
               onSubmit={tambahMedia}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#0B2545]/10">
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#0B2545]/10">
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Tambah Poster atau Video Display
                 </h2>
-                <span className="text-[11px] font-semibold text-[#1B5E94]">
+                <span className="text-[11px] sm:text-xs font-medium text-[#1B5E94]">
                   Tampil di area utama kiri TV
                 </span>
               </div>
@@ -2919,7 +2969,7 @@ export default function AdminMasjidPage() {
                     onChange={(e) =>
                       setFilePoster(e.target.files?.[0] || null)
                     }
-                    className="block w-full max-w-full min-w-0 overflow-hidden text-xs sm:text-sm text-[#1E3A5F] bg-white/80 border border-dashed border-[#4688BD] rounded-xl p-2.5 sm:p-3 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1B5E94] file:text-white hover:file:bg-[#144770] file:cursor-pointer cursor-pointer"
+                    className="block w-full max-w-full min-w-0 overflow-hidden text-xs sm:text-[13px] text-[#1E3A5F] bg-white/80 border border-dashed border-[#4688BD] rounded-xl p-2.5 sm:p-3 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1B5E94] file:text-white hover:file:bg-[#144770] file:cursor-pointer cursor-pointer"
                   />
                   {filePoster && (
                     <p className="text-xs font-medium text-[#1B5E94] mt-1.5 break-all">
@@ -2944,7 +2994,10 @@ export default function AdminMasjidPage() {
               <button
                 type="submit"
                 disabled={uploading}
-                className="w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-5 py-3 sm:py-2.5 rounded-xl text-sm inline-flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+                className={
+                  "w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white px-5 py-3 rounded-xl inline-flex items-center justify-center gap-2 shadow-md transition cursor-pointer " +
+                  BTN_PRIMARY_TEXT_CLASS
+                }
               >
                 <Upload className="w-4 h-4" />
                 {uploading ? "Mengunggah..." : "Tayangkan ke Display"}
@@ -2952,7 +3005,12 @@ export default function AdminMasjidPage() {
             </form>
 
             {mediaList.length === 0 ? (
-              <div className="bg-white/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-8 text-center text-sm text-[#334E68] shadow-sm">
+              <div
+                className={
+                  "bg-white/75 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-8 text-center text-[#334E68] shadow-sm " +
+                  BODY_TEXT_CLASS
+                }
+              >
                 Belum ada poster atau video yang ditayangkan.
               </div>
             ) : (
@@ -2991,7 +3049,12 @@ export default function AdminMasjidPage() {
                           <PlayCircle className="w-12 h-12 text-white/85" />
                         )}
 
-                        <span className="absolute top-2.5 left-2.5 text-[10px] uppercase tracking-wider bg-[#0B2545]/80 text-[#FFF9D2] px-2.5 py-1 rounded-full font-bold backdrop-blur-sm">
+                        <span
+                          className={
+                            "absolute top-2.5 left-2.5 bg-[#0B2545]/80 text-[#FFF9D2] px-2.5 py-1 rounded-full backdrop-blur-sm " +
+                            BADGE_UPPER_CLASS
+                          }
+                        >
                           {getLabelTipeMedia(m.tipe)}
                         </span>
                       </div>
@@ -2999,11 +3062,10 @@ export default function AdminMasjidPage() {
                       <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
                         <div className="min-w-0">
                           <h3
-                            className="font-bold text-[#0B2545] text-sm line-clamp-2 break-words"
-                            style={{
-                              fontFamily:
-                                "var(--font-roboto-slab), Georgia, serif",
-                            }}
+                            className={
+                              CARD_TITLE_CLASS + " line-clamp-2 break-words"
+                            }
+                            style={FONT_DISPLAY_STYLE}
                           >
                             {m.judul}
                           </h3>
@@ -3011,7 +3073,7 @@ export default function AdminMasjidPage() {
                             href={m.url_media}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs text-[#1B5E94] hover:underline mt-1 max-w-full"
+                            className="inline-flex items-center gap-1 text-xs font-medium text-[#1B5E94] hover:underline mt-1.5 max-w-full"
                           >
                             <span className="truncate">Buka tautan media</span>
                             <ExternalLink className="w-3 h-3 shrink-0" />
@@ -3024,7 +3086,7 @@ export default function AdminMasjidPage() {
                             onClick={() =>
                               hapusBaris("media_display", m.id, "media")
                             }
-                            className="text-xs font-bold text-[#D85F2A] hover:bg-[#FFF7ED] px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
+                            className="text-xs font-semibold leading-none text-[#D85F2A] hover:bg-[#FFF7ED] px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" /> Hapus
                           </button>
@@ -3041,19 +3103,12 @@ export default function AdminMasjidPage() {
         {/* SUB-MENU PENGATURAN DISPLAY MASJID 3: RUNNING TEXT */}
         {isSuperAdmin && activeTab === "running" && (
           <div className="space-y-4 sm:space-y-5">
-            <div className="space-y-0.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B5E94]">
-                Pengaturan Display Masjid
-              </p>
-              <h1
-                className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#0B2545]"
-                style={{
-                  fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                }}
-              >
+            <div className="space-y-1">
+              <p className={PAGE_EYEBROW_CLASS}>Pengaturan Display Masjid</p>
+              <h1 className={PAGE_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                 Running Text
               </h1>
-              <p className="text-xs sm:text-sm text-[#1E3A5F]">
+              <p className={PAGE_SUBTITLE_CLASS}>
                 Teks berjalan yang tampil di bagian bawah (footer) layar TV.
               </p>
             </div>
@@ -3062,13 +3117,8 @@ export default function AdminMasjidPage() {
               onSubmit={tambahRunning}
               className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-6 shadow-md space-y-3"
             >
-              <div className="flex items-center justify-between pb-2 border-b border-[#0B2545]/10">
-                <h2
-                  className="text-sm sm:text-base font-bold text-[#0B2545]"
-                  style={{
-                    fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                  }}
-                >
+              <div className="flex items-center justify-between pb-2.5 border-b border-[#0B2545]/10">
+                <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                   Tambah Teks Berjalan (Footer TV)
                 </h2>
               </div>
@@ -3084,7 +3134,10 @@ export default function AdminMasjidPage() {
                 <button
                   type="submit"
                   disabled={savingRun}
-                  className="w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white font-bold px-5 py-3 sm:py-2.5 rounded-xl text-sm inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer shrink-0"
+                  className={
+                    "w-full sm:w-auto bg-gradient-to-r from-[#4D92C6] via-[#3A7CB8] to-[#235F92] hover:brightness-105 disabled:opacity-70 text-white px-5 py-3 rounded-xl inline-flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer shrink-0 " +
+                    BTN_PRIMARY_TEXT_CLASS
+                  }
                 >
                   <Plus className="w-4 h-4" />
                   {savingRun ? "Menambah..." : "Tambah Teks"}
@@ -3095,25 +3148,24 @@ export default function AdminMasjidPage() {
             <div className="bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl overflow-hidden shadow-md">
               <div className="px-4 sm:px-5 py-3.5 border-b border-[#0B2545]/10 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <h3
-                    className="text-sm sm:text-base font-bold text-[#0B2545]"
-                    style={{
-                      fontFamily: "var(--font-roboto-slab), Georgia, serif",
-                    }}
-                  >
+                  <h3 className={CARD_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
                     Daftar Teks Berjalan Aktif
                   </h3>
-                  <p className="text-[11px] sm:text-xs font-medium text-[#334E68]">
+                  <p className={CARD_SUBTITLE_CLASS + " mt-0.5"}>
                     Geser ikon pegangan atau gunakan panah untuk mengatur urutan tampil (pertama, kedua, ketiga, dst.) di layar TV.
                   </p>
                 </div>
-                <span className="text-xs font-bold text-[#1B5E94] bg-[#4688BD]/15 px-2.5 py-1 rounded-full shrink-0 tabular-nums">
+                <span className="text-[11px] sm:text-xs font-bold leading-none text-[#1B5E94] bg-[#4688BD]/15 px-2.5 py-1.5 rounded-full shrink-0 tabular-nums">
                   {reorderingRun ? "Menyimpan..." : runningList.length + " item"}
                 </span>
               </div>
 
               {runningList.length === 0 ? (
-                <div className="px-4 py-8 text-center text-sm text-[#334E68]">
+                <div
+                  className={
+                    "px-4 py-8 text-center text-[#334E68] " + BODY_TEXT_CLASS
+                  }
+                >
                   Belum ada teks berjalan. Layar TV akan menampilkan teks bawaan masjid.
                 </div>
               ) : (
@@ -3157,12 +3209,17 @@ export default function AdminMasjidPage() {
                           <span
                             aria-label={"Urutan " + (idx + 1)}
                             title={"Urutan " + (idx + 1)}
-                            className="w-7 h-7 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums"
+                            className="w-7 h-7 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-xs font-bold leading-none flex items-center justify-center shrink-0 tabular-nums"
                           >
                             {idx + 1}
                           </span>
 
-                          <span className="text-sm font-medium text-[#0B2545] break-words min-w-0 leading-snug">
+                          <span
+                            className={
+                              BODY_TEXT_CLASS +
+                              " font-medium text-[#0B2545] break-words min-w-0"
+                            }
+                          >
                             {r.teks}
                           </span>
                         </div>
@@ -3220,7 +3277,7 @@ export default function AdminMasjidPage() {
           style={FOOTER_GRADIENT_STYLE}
         />
         <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
-          <p className="text-xs sm:text-sm font-semibold text-[#0B2545] leading-relaxed">
+          <p className={FOOTER_TEXT_CLASS}>
             Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
           </p>
         </div>
