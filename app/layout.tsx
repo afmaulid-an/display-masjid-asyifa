@@ -1,25 +1,24 @@
 import type { Metadata } from "next";
-import { Roboto, Roboto_Slab } from "next/font/google";
+import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import "./globals.css";
 
-const roboto = Roboto({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "700", "900"],
-  variable: "--font-roboto",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta-sans",
   display: "swap",
 });
 
-const robotoSlab = Roboto_Slab({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-roboto-slab",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-lora",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Display Masjid Asy-Syifa' Muhammadiyah Lamongan",
-  description:
-    "Layar informasi jadwal sholat, kas, pengumuman, dan media Masjid Asy-Syifa' Muhammadiyah Lamongan",
+  title: "Masjid Asy-Syifa' Muhammadiyah Lamongan",
+  description: "Display Informasi & Admin Masjid Asy-Syifa' Muhammadiyah Lamongan",
 };
 
 export default function RootLayout({
@@ -28,10 +27,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={`${roboto.variable} ${robotoSlab.variable}`}>
-      <body className={`${roboto.className} bg-slate-950 text-slate-100 antialiased`}>
-        {children}
-      </body>
+    <html
+      lang="id"
+      className={`${plusJakartaSans.variable} ${lora.variable}`}
+    >
+      <body className="font-sans antialiased">{children}</body>
     </html>
   );
 }
