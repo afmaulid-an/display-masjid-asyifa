@@ -19,10 +19,8 @@ import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
 import { Maximize, Wallet } from "lucide-react";
 
-// Kalibrasi geser horizontal (px) agar pinggir kiri huruf l/R (Lazismu) dan B (BSI)
-// lurus sejajar tanpa terpengaruh ruang transparan di dalam file PNG masing-masing.
+// Kalibrasi geser horizontal (px) untuk logo BSI jika diperlukan.
 // Angka negatif = geser ke kiri (mendekat ke QR), positif = geser ke kanan.
-const GESER_KIRI_LAZISMU = "0px";
 const GESER_KIRI_BSI = "0px";
 
 function formatTanggalLokal(date: Date): string {
@@ -118,7 +116,7 @@ function Mp4SlidePlayer({
   };
 
   const wrapperClass =
-    "absolute inset-0 w-full h-full bg-[#0B2545] pointer-events-none flex items-center justify-center " +
+    "absolute inset-0 w-full h-full bg-transparent pointer-events-none flex items-center justify-center rounded-2xl overflow-hidden " +
     (isActive ? "z-20" : "z-0");
 
   return (
@@ -136,7 +134,7 @@ function Mp4SlidePlayer({
         preload="auto"
         onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
-        className="w-full h-full object-contain pointer-events-none"
+        className="w-full h-full object-contain pointer-events-none rounded-2xl"
       />
     </div>
   );
@@ -400,82 +398,86 @@ export default function MasjidDisplayPage() {
 
       {/* KONTEN UTAMA */}
       <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 2xl:gap-4 px-4 pt-1 pb-2 min-h-0">
-        {/* AREA POSTER & VIDEO (7 KOLOM) */}
-        <section className="lg:col-span-7 flex flex-col min-h-[20rem] lg:min-h-0 relative isolate group rounded-2xl overflow-hidden border border-[#8CC0EB]/80 shadow-xl">
-          {/* Keep-Alive YouTube */}
-          {youtubeVideos.map((yt) => {
-            const isYtActive = isActiveYouTube && activeMedia?.id === yt.id;
-            return (
-              <YouTubeSlidePlayer
-                key={yt.id}
-                mediaId={String(yt.id)}
-                url={yt.url_media}
-                judul={yt.judul}
-                isActive={isYtActive}
-              />
-            );
-          })}
+        {/* AREA POSTER & VIDEO (7 KOLOM) — TANPA JUDUL, TANPA BORDER, TANPA BAR ATAS/BAWAH */}
+        <section className="lg:col-span-7 flex items-center justify-center min-h-[16rem] lg:min-h-0">
+          <div
+            className={
+              "relative w-full aspect-video max-h-full isolate group rounded-2xl overflow-hidden " +
+              (isActiveVideo ? "shadow-xl" : "")
+            }
+          >
+            {/* Keep-Alive YouTube */}
+            {youtubeVideos.map((yt) => {
+              const isYtActive = isActiveYouTube && activeMedia?.id === yt.id;
+              return (
+                <YouTubeSlidePlayer
+                  key={yt.id}
+                  mediaId={String(yt.id)}
+                  url={yt.url_media}
+                  judul={yt.judul}
+                  isActive={isYtActive}
+                />
+              );
+            })}
 
-          {/* Keep-Alive Video MP4 */}
-          {mp4Videos.map((mp4) => {
-            const isMp4Active = isActiveMp4 && activeMedia?.id === mp4.id;
-            return (
-              <Mp4SlidePlayer
-                key={mp4.id}
-                mediaId={String(mp4.id)}
-                url={mp4.url_media}
-                isActive={isMp4Active}
-              />
-            );
-          })}
+            {/* Keep-Alive Video MP4 */}
+            {mp4Videos.map((mp4) => {
+              const isMp4Active = isActiveMp4 && activeMedia?.id === mp4.id;
+              return (
+                <Mp4SlidePlayer
+                  key={mp4.id}
+                  mediaId={String(mp4.id)}
+                  url={mp4.url_media}
+                  isActive={isMp4Active}
+                />
+              );
+            })}
 
-          {/* Slide Gambar / Fallback jika belum ada media */}
-          {!isActiveVideo && (
-            <div className="relative z-10 w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm">
-              {activeMedia ? (
-                <>
+            {/* Slide Gambar (tanpa teks judul & tanpa bar gelap) / Fallback jika belum ada media */}
+            {!isActiveVideo && (
+              <div className="relative z-10 w-full h-full flex items-center justify-center">
+                {activeMedia ? (
                   <img
                     src={activeMedia.url_media}
                     alt={activeMedia.judul}
-                    className="max-h-full max-w-full object-contain"
+                    className="block w-full h-auto max-h-full object-contain rounded-2xl"
                   />
-                  <div className="absolute bottom-3 left-3 bg-[#0B2545]/80 backdrop-blur-md border border-white/30 px-3.5 py-1.5 rounded-lg text-sm xl:text-base 2xl:text-xl font-semibold tracking-[0.01em] text-[#FFF9D2]">
-                    {activeMedia.judul}
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center bg-[#0B2545]/50 backdrop-blur-sm rounded-2xl shadow-xl">
+                    <div className="text-center px-6">
+                      <p
+                        className="text-lg xl:text-xl 2xl:text-2xl font-bold tracking-[0.01em] text-[#FFF9D2]"
+                        style={{
+                          fontFamily: "var(--font-lora), Georgia, serif",
+                        }}
+                      >
+                        {settings.nama_masjid}
+                      </p>
+                      <p className="text-xs xl:text-sm 2xl:text-base font-normal text-white/80 mt-1.5">
+                        Belum ada poster atau video aktif. Tambahkan melalui halaman Admin.
+                      </p>
+                    </div>
                   </div>
-                </>
-              ) : (
-                <div className="text-center px-6">
-                  <p
-                    className="text-lg xl:text-xl 2xl:text-2xl font-bold tracking-[0.01em] text-[#FFF9D2]"
-                    style={{
-                      fontFamily: "var(--font-lora), Georgia, serif",
-                    }}
-                  >
-                    {settings.nama_masjid}
-                  </p>
-                  <p className="text-xs xl:text-sm 2xl:text-base font-normal text-white/80 mt-1.5">
-                    Belum ada poster atau video aktif. Tambahkan melalui halaman Admin.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            )}
 
-          {/* Indikator slide hanya tampil saat diarahkan mouse */}
-          {mediaList.length > 1 && (
-            <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-              {mediaList.map((m, idx) => (
-                <button
-                  key={m.id}
-                  onClick={() => setSlideIndex(idx)}
-                  className={
-                    "h-2 rounded-full transition-all " +
-                    (idx === activeIndex ? "w-6 bg-[#8CC0EB]" : "w-2 bg-white/50")
-                  }
-                />
-              ))}
-            </div>
-          )}
+            {/* Indikator slide hanya tampil saat diarahkan mouse */}
+            {mediaList.length > 1 && (
+              <div className="absolute top-3 right-3 z-30 flex gap-1.5 bg-[#0B2545]/60 backdrop-blur-sm px-2.5 py-1.5 rounded-full border border-white/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                {mediaList.map((m, idx) => (
+                  <button
+                    key={m.id}
+                    onClick={() => setSlideIndex(idx)}
+                    className={
+                      "h-2 rounded-full transition-all " +
+                      (idx === activeIndex ? "w-6 bg-[#8CC0EB]" : "w-2 bg-white/50")
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </section>
 
         {/* PANEL KANAN: KEDUA KARTU PROPORSIONAL & TERPUSAT VERTIKAL (5 KOLOM) */}
@@ -518,45 +520,34 @@ export default function MasjidDisplayPage() {
             </div>
           </div>
 
-          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI (PADDING ATAS-BAWAH RINGKAS & PROPORSIONAL) */}
-          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-2.5 lg:px-3.5 lg:py-2.5 xl:px-4 xl:py-2.5 2xl:px-5 2xl:py-3 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3 lg:gap-3 xl:gap-3.5 2xl:gap-4">
-            {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
-            <div className="shrink-0 max-w-full sm:max-w-[42%] flex flex-col items-center justify-center">
-              <div
-                className="aspect-square max-w-full bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center"
-                style={{ width: "clamp(7rem, 27vh, 19rem)" }}
-              >
-                <img
-                  src="/qris-infak.png"
-                  alt="QRIS Infak Masjid Asy-Syifa'"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <span className="mt-1 2xl:mt-1.5 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
-                Pindai untuk infak
-              </span>
+          {/* KARTU QRIS INFAK & LOGO BSI (LOGO BSI TEPAT TENGAH DENGAN QRIS) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-3 sm:px-5 sm:py-3 lg:px-4 lg:py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-4 shadow-xl flex flex-col sm:grid sm:grid-cols-[auto_minmax(0,auto)] items-center justify-center sm:justify-center gap-y-1.5 sm:gap-y-1 sm:gap-x-4 lg:gap-x-4 xl:gap-x-5 2xl:gap-x-6">
+            {/* Kiri Atas: QR Code */}
+            <div
+              className="order-1 sm:col-start-1 sm:row-start-1 aspect-square max-w-full bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center shrink-0"
+              style={{ width: "clamp(7rem, 27vh, 19rem)" }}
+            >
+              <img
+                src="/qris-infak.png"
+                alt="QRIS Infak Masjid Asy-Syifa'"
+                className="w-full h-full object-contain"
+              />
             </div>
 
-            {/* Kanan: Logo Lazismu & Logo BSI rapat ke QR Code, sejajar sisi kiri huruf */}
-            <div className="w-fit max-w-full sm:max-w-[54%] sm:shrink-0 min-w-0 flex flex-col items-start justify-center gap-2 xl:gap-2.5 2xl:gap-3">
-              <img
-                src="/logo-lazismu.png"
-                alt="Lazismu RSM Lamongan"
-                className="block w-auto h-auto max-w-full object-contain object-left"
-                style={{
-                  maxHeight: "clamp(3.5rem, 11vh, 8.25rem)",
-                  maxWidth: "min(100%, 17rem)",
-                  transform: "translateX(" + GESER_KIRI_LAZISMU + ")",
-                }}
-              />
+            {/* Kiri Bawah: Keterangan "Pindai untuk infak" */}
+            <span className="order-2 sm:col-start-1 sm:row-start-2 text-center mt-0.5 2xl:mt-1 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
+              Pindai untuk infak
+            </span>
 
+            {/* Kanan: Logo BSI tepat di tengah vertikal & horizontal terhadap QR Code */}
+            <div className="order-3 sm:col-start-2 sm:row-start-1 self-center justify-self-center w-full min-w-0 flex items-center justify-center mt-2 sm:mt-0">
               <img
                 src="/logo-bsi.png"
                 alt="Bank Syariah Indonesia"
-                className="block w-auto h-auto max-w-full object-contain object-left"
+                className="block w-auto h-auto max-w-full object-contain object-center"
                 style={{
-                  maxHeight: "clamp(4.25rem, 13.5vh, 10rem)",
-                  maxWidth: "min(100%, 22rem)",
+                  maxHeight: "clamp(4.5rem, 16vh, 11.5rem)",
+                  maxWidth: "min(100%, 23rem)",
                   transform: "translateX(" + GESER_KIRI_BSI + ")",
                 }}
               />
