@@ -1323,7 +1323,7 @@ export default function AdminMasjidPage() {
           />
           <div className="relative w-full px-4 sm:px-6 lg:px-8 py-3.5 text-center">
             <p className={FOOTER_TEXT_CLASS}>
-              Masjid Asy-Syifa Muhammadiyah Lamongan | ©2026 Ahmad Farih Maulidan. All right reserved.
+              ©2026 Masjid Asy-Syifa Muhammadiyah Lamongan. All right reserved.
             </p>
           </div>
         </footer>
