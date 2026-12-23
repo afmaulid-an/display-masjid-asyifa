@@ -479,7 +479,7 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS RINGKAS & QRIS + INFAK MASJID + LOGO (5 KOLOM) */}
+        {/* PANEL KANAN: SALDO KAS RINGKAS & QRIS + LOGO LAZISMU & BSI (5 KOLOM) */}
         <aside className="lg:col-span-5 flex flex-col gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
           {/* KARTU SALDO KAS MASJID (RINGKAS KE BORDER ATAS/BAWAH, JARAK ANTAR TEKS TETAP LEGA) */}
           <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-2 xl:px-5 xl:py-2.5 2xl:px-6 2xl:py-3 shadow-xl">
@@ -522,13 +522,13 @@ export default function MasjidDisplayPage() {
             </div>
           </div>
 
-          {/* KARTU QRIS INFAK, KETERANGAN INFAK MASJID, LOGO LAZISMU & LOGO BSI */}
-          <div className="flex-none lg:flex-1 min-h-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-5 lg:p-3.5 xl:p-4 2xl:p-5 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5 lg:gap-4 xl:gap-5 2xl:gap-6">
+          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI */}
+          <div className="flex-none lg:flex-1 min-h-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl p-4 sm:p-5 lg:p-3.5 xl:p-4 2xl:p-5 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5 lg:gap-4 xl:gap-5 2xl:gap-7">
             {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
-            <div className="w-full sm:flex-1 min-w-0 flex flex-col items-center justify-center">
+            <div className="w-full sm:w-[44%] shrink-0 flex flex-col items-center justify-center">
               <div
                 className="w-full aspect-square bg-white p-2 2xl:p-3 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center"
-                style={{ maxWidth: "min(100%, clamp(8rem, 27vh, 20rem))" }}
+                style={{ maxWidth: "min(100%, clamp(8.5rem, 28vh, 21.5rem))" }}
               >
                 <img
                   src="/qris-infak.png"
@@ -541,40 +541,27 @@ export default function MasjidDisplayPage() {
               </span>
             </div>
 
-            {/* Pemisah Tipis: Horizontal di HP, Vertikal di Tablet/Desktop/TV */}
-            <div
-              aria-hidden="true"
-              className="w-3/4 h-px sm:w-px sm:h-auto sm:self-stretch sm:my-4 2xl:my-6 bg-[#0B2545]/15 shrink-0"
-            />
+            {/* Kanan: Logo Lazismu & Logo BSI rata kiri tanpa garis pemisah */}
+            <div className="w-full max-w-[18rem] sm:max-w-none sm:flex-1 min-w-0 flex flex-col items-start justify-center gap-3 sm:gap-3.5 xl:gap-4 2xl:gap-5">
+              <img
+                src="/logo-lazismu.png"
+                alt="Lazismu RSM Lamongan"
+                className="w-full h-auto object-contain object-left"
+                style={{
+                  maxWidth: "min(80%, 15.5rem)",
+                  maxHeight: "clamp(3.75rem, 12.5vh, 8.75rem)",
+                }}
+              />
 
-            {/* Kanan: Badge "Infak Masjid", Logo Lazismu & Logo BSI di bawahnya */}
-            <div className="w-full sm:flex-1 min-w-0 flex flex-col items-center justify-center gap-3 xl:gap-3.5 2xl:gap-4 px-1 sm:px-2">
-              <div className="inline-flex items-center px-3.5 py-1 xl:px-4 2xl:px-5 2xl:py-1.5 rounded-full bg-[#1B5E94] text-[#FFF9D2] shadow-sm">
-                <span className="text-[11px] sm:text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-extrabold uppercase tracking-widest leading-none whitespace-nowrap">
-                  Infak Masjid
-                </span>
-              </div>
-
-              <div className="w-full flex flex-col items-center justify-center gap-2.5 xl:gap-3 2xl:gap-3.5">
-                <img
-                  src="/logo-lazismu.png"
-                  alt="Lazismu RSM Lamongan"
-                  className="w-auto max-w-[9.5rem] sm:max-w-[10rem] lg:max-w-[8rem] xl:max-w-[9.5rem] 2xl:max-w-[12.5rem] object-contain"
-                  style={{ maxHeight: "clamp(3rem, 9vh, 6rem)" }}
-                />
-
-                <div
-                  aria-hidden="true"
-                  className="w-2/3 max-w-[11rem] h-px bg-[#0B2545]/15"
-                />
-
-                <img
-                  src="/logo-bsi.png"
-                  alt="Bank Syariah Indonesia"
-                  className="w-auto max-w-[10.5rem] sm:max-w-[11rem] lg:max-w-[9rem] xl:max-w-[11.5rem] 2xl:max-w-[15rem] object-contain"
-                  style={{ maxHeight: "clamp(2.5rem, 7.5vh, 4.75rem)" }}
-                />
-              </div>
+              <img
+                src="/logo-bsi.png"
+                alt="Bank Syariah Indonesia"
+                className="w-full h-auto object-contain object-left"
+                style={{
+                  maxWidth: "min(100%, 23rem)",
+                  maxHeight: "clamp(4.25rem, 15vh, 10.5rem)",
+                }}
+              />
             </div>
           </div>
         </aside>
