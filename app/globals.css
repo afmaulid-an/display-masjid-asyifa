@@ -23,3 +23,50 @@
   white-space: nowrap;
   animation: marquee 28s linear infinite;
 }
+
+/* Khusus Tailwind CSS v4 (lewati blok @theme ini jika memakai Tailwind v3) */
+@theme inline {
+  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-lora), Georgia, serif;
+  --font-mono: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Fallback global untuk Display & Admin (berjalan di Tailwind v3 maupun v4) */
+:root {
+  --font-display: var(--font-lora), Georgia, serif;
+  /* Jaga-jaga bila app/admin/page.tsx masih memanggil --font-roboto-slab */
+  --font-roboto-slab: var(--font-lora), Georgia, serif;
+}
+
+html,
+body {
+  font-family: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui,
+    -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.font-sans {
+  font-family: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui,
+    sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-lora), Georgia, serif;
+}
+
+/* Membuat angka/jam/nominal di halaman Admin yang memakai font-mono
+   ikut menjadi Plus Jakarta Sans sejajar tanpa jitter */
+.font-mono {
+  font-family: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+input,
+select,
+textarea,
+button {
+  font-family: inherit;
+}
