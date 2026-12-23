@@ -478,10 +478,10 @@ export default function MasjidDisplayPage() {
           )}
         </section>
 
-        {/* PANEL KANAN: SALDO KAS DIPERLEBAR & QRIS INFAK RINGKAS (5 KOLOM) */}
-        <aside className="lg:col-span-5 flex flex-col gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
-          {/* KARTU SALDO KAS MASJID (LEBIH LEGA DENGAN JARAK ANTAR TEKS LEBIH LEBAR) */}
-          <div className="flex-none lg:flex-1 min-h-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-3.5 sm:px-5 lg:px-5 lg:py-4 xl:px-6 xl:py-3.5 2xl:px-7 2xl:py-6 shadow-xl">
+        {/* PANEL KANAN: KEDUA KARTU PROPORSIONAL & TERPUSAT VERTIKAL (5 KOLOM) */}
+        <aside className="lg:col-span-5 flex flex-col justify-center gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
+          {/* KARTU SALDO KAS MASJID (TINGGI PROPORSIONAL MENGIKUTI TEKS) */}
+          <div className="shrink-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 lg:px-5 lg:py-3.5 xl:px-6 xl:py-4 2xl:px-7 2xl:py-5 shadow-xl">
             <div className="flex items-center gap-2.5 2xl:gap-3 text-[#1B5E94]">
               <div className="w-7 h-7 2xl:w-8 2xl:h-8 rounded-lg bg-[#1B5E94]/10 border border-[#1B5E94]/20 flex items-center justify-center shrink-0">
                 <Wallet className="w-4 h-4 2xl:w-[1.15rem] 2xl:h-[1.15rem]" />
@@ -491,18 +491,18 @@ export default function MasjidDisplayPage() {
               </span>
             </div>
 
-            <div className="text-[1.85rem] sm:text-3xl lg:text-[2.1rem] xl:text-[2.35rem] 2xl:text-[3.25rem] font-sans font-bold text-[#0B2545] mt-3 lg:mt-3.5 xl:mt-2.5 2xl:mt-5 leading-none tracking-[-0.025em] tabular-nums break-words">
+            <div className="text-[1.85rem] sm:text-3xl lg:text-[2.1rem] xl:text-[2.35rem] 2xl:text-[3.25rem] font-sans font-bold text-[#0B2545] mt-2 lg:mt-2 xl:mt-2.5 2xl:mt-3 leading-none tracking-[-0.025em] tabular-nums break-words">
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
 
-            <div className="w-full h-px bg-[#0B2545]/15 my-3 lg:my-3.5 xl:my-2.5 2xl:my-6" />
+            <div className="w-full h-px bg-[#0B2545]/15 my-2 lg:my-2 xl:my-2.5 2xl:my-3.5" />
 
             <div className="grid grid-cols-2 gap-4 xl:gap-6 2xl:gap-8">
               <div className="min-w-0">
                 <div className="text-xs xl:text-[0.82rem] 2xl:text-[1.02rem] font-medium text-[#334E68] tracking-[0.01em] leading-tight">
                   Total Pemasukan
                 </div>
-                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#047857] mt-1.5 xl:mt-1 2xl:mt-2.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
+                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#047857] mt-1 xl:mt-1 2xl:mt-1.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
                   + {formatRupiah(ringkasanKas.totalMasuk)}
                 </div>
               </div>
@@ -511,20 +511,20 @@ export default function MasjidDisplayPage() {
                 <div className="text-xs xl:text-[0.82rem] 2xl:text-[1.02rem] font-medium text-[#334E68] tracking-[0.01em] leading-tight">
                   Total Debet / Keluar
                 </div>
-                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#B91C1C] mt-1.5 xl:mt-1 2xl:mt-2.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
+                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.65rem] font-bold text-[#B91C1C] mt-1 xl:mt-1 2xl:mt-1.5 leading-tight tracking-[-0.01em] tabular-nums break-words">
                   - {formatRupiah(ringkasanKas.totalDebet)}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI (PADDING ATAS-BAWAH RINGKAS, KONTEN TENGAH) */}
-          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 lg:px-3 lg:py-2.5 xl:px-4 xl:py-3 2xl:px-6 2xl:py-3.5 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3 lg:gap-3 xl:gap-3.5 2xl:gap-4">
+          {/* KARTU QRIS INFAK, LOGO LAZISMU & LOGO BSI (PADDING ATAS-BAWAH RINGKAS & PROPORSIONAL) */}
+          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-2.5 lg:px-3.5 lg:py-2.5 xl:px-4 xl:py-2.5 2xl:px-5 2xl:py-3 shadow-xl flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-3 lg:gap-3 xl:gap-3.5 2xl:gap-4">
             {/* Kiri: QR Code + keterangan "Pindai untuk infak" */}
             <div className="shrink-0 max-w-full sm:max-w-[42%] flex flex-col items-center justify-center">
               <div
                 className="aspect-square max-w-full bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center"
-                style={{ width: "clamp(7rem, 28vh, 19rem)" }}
+                style={{ width: "clamp(7rem, 27vh, 19rem)" }}
               >
                 <img
                   src="/qris-infak.png"
@@ -532,7 +532,7 @@ export default function MasjidDisplayPage() {
                   className="w-full h-full object-contain"
                 />
               </div>
-              <span className="mt-1.5 2xl:mt-2 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap">
+              <span className="mt-1 2xl:mt-1.5 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
                 Pindai untuk infak
               </span>
             </div>
@@ -544,7 +544,7 @@ export default function MasjidDisplayPage() {
                 alt="Lazismu RSM Lamongan"
                 className="block w-auto h-auto max-w-full object-contain object-left"
                 style={{
-                  maxHeight: "clamp(3.5rem, 11.5vh, 8.25rem)",
+                  maxHeight: "clamp(3.5rem, 11vh, 8.25rem)",
                   maxWidth: "min(100%, 17rem)",
                   transform: "translateX(" + GESER_KIRI_LAZISMU + ")",
                 }}
@@ -555,7 +555,7 @@ export default function MasjidDisplayPage() {
                 alt="Bank Syariah Indonesia"
                 className="block w-auto h-auto max-w-full object-contain object-left"
                 style={{
-                  maxHeight: "clamp(4.25rem, 14vh, 10rem)",
+                  maxHeight: "clamp(4.25rem, 13.5vh, 10rem)",
                   maxWidth: "min(100%, 22rem)",
                   transform: "translateX(" + GESER_KIRI_BSI + ")",
                 }}
@@ -607,11 +607,11 @@ export default function MasjidDisplayPage() {
       {/* FOOTER */}
       <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-1.5">
         <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 leading-tight">
-          <div className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.35rem] font-semibold tracking-[-0.005em] text-[#0B2545] whitespace-nowrap">
+          <div className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.35rem] font-bold tracking-[-0.005em] text-[#0B2545] whitespace-nowrap">
             {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
           </div>
           <div
-            className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.3rem] font-semibold tracking-[0.01em] text-[#103766] whitespace-nowrap mt-0.5"
+            className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.3rem] font-bold tracking-[0.01em] text-[#103766] whitespace-nowrap mt-0.5"
             style={{ fontFamily: "var(--font-lora), Georgia, serif" }}
           >
             {bersihkanHijriah(jadwal?.hijriah)}
