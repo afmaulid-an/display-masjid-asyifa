@@ -40,6 +40,26 @@ const KATEGORI_PENGELUARAN_CONFIG: KategoriItem[] = [
 
 const WARNA_LAINNYA = "#94A3B8";
 
+/* Sistem Tipografi Seragam dengan app/layout.tsx & app/admin/page.tsx */
+const FONT_DISPLAY_STYLE: React.CSSProperties = {
+  fontFamily: "var(--font-lora), Georgia, serif",
+};
+
+const FALLBACK_BODY_FONT =
+  '"Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif';
+
+const SECTION_TITLE_CLASS =
+  "text-base sm:text-[17px] lg:text-xl font-bold tracking-[-0.015em] leading-[1.25] text-[#0B2545]";
+
+const CARD_TITLE_CLASS =
+  "text-[15px] sm:text-base lg:text-[17px] font-bold tracking-[-0.01em] leading-[1.3] text-[#0B2545]";
+
+const EYEBROW_CLASS =
+  "text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] leading-none text-[#1B5E94]";
+
+const CARD_EYEBROW_CLASS =
+  "text-[10.5px] sm:text-[11px] font-bold uppercase tracking-[0.07em] leading-none text-[#334E68]";
+
 function getPrevMonth(ym: string): string {
   const parts = ym.split("-");
   const tahun = Number(parts[0]);
@@ -200,7 +220,7 @@ function hitungRingkasanDonut(
 }
 
 export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
-  const [bodyFont, setBodyFont] = useState("Roboto, Arial, sans-serif");
+  const [bodyFont, setBodyFont] = useState(FALLBACK_BODY_FONT);
   const [currentYm, setCurrentYm] = useState("");
 
   useEffect(() => {
@@ -244,8 +264,17 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
         legend: { display: false },
         tooltip: {
           enabled: !isEmpty,
-          titleFont: { family: bodyFont },
-          bodyFont: { family: bodyFont },
+          backgroundColor: "rgba(11, 37, 69, 0.94)",
+          titleColor: "#FFFFFF",
+          bodyColor: "#F0EFE0",
+          borderColor: "rgba(140, 192, 235, 0.4)",
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: true,
+          boxPadding: 5,
+          titleFont: { family: bodyFont, size: 12, weight: "bold" },
+          bodyFont: { family: bodyFont, size: 12, weight: "normal" },
           callbacks: {
             label: (ctx) => {
               const val = Number(ctx.raw || 0);
@@ -275,7 +304,7 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     return (
       <div
         className={
-          "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold whitespace-nowrap shadow-sm " +
+          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold leading-none tracking-[0.005em] whitespace-nowrap shadow-sm " +
           pillClass
         }
       >
@@ -298,27 +327,26 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
     );
   };
 
-  const renderCard = (judul: string, labelTotal: string, data: RingkasanDonut) => (
+  const renderCard = (
+    judul: string,
+    labelTotal: string,
+    data: RingkasanDonut
+  ) => (
     <div className="bg-white/90 border border-[#8CC0EB]/75 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-sm flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#0B2545]/10">
-        <h3
-          className="text-base sm:text-lg font-bold text-[#0B2545] leading-tight"
-          style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-        >
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#0B2545]/10">
+        <h3 className={CARD_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
           {judul}
         </h3>
-        <span className="text-[11px] font-bold text-[#334E68] uppercase tracking-wider">
-          Rincian Kategori
-        </span>
+        <span className={CARD_EYEBROW_CLASS}>Rincian Kategori</span>
       </div>
 
       <div className="relative mx-auto w-48 h-48 sm:w-56 sm:h-56 lg:w-60 lg:h-60 flex items-center justify-center">
         <Doughnut data={data.chartData} options={buildOptions(data.isEmpty)} />
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
-          <span className="text-[11px] sm:text-xs font-semibold text-[#334E68] leading-tight">
+        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-3 text-center">
+          <span className="text-[11px] sm:text-xs font-medium leading-tight tracking-[0.01em] text-[#334E68]">
             {labelTotal}
           </span>
-          <span className="text-[11px] sm:text-sm font-extrabold text-[#0B2545] leading-tight mt-0.5 tabular-nums tracking-tight whitespace-nowrap">
+          <span className="text-[11.5px] sm:text-[13px] lg:text-sm font-bold leading-tight mt-1 tabular-nums tracking-[-0.015em] whitespace-nowrap text-[#0B2545]">
             {formatRupiah(data.total)}
           </span>
         </div>
@@ -326,11 +354,11 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
 
       <div className="flex justify-center">{renderBadge(data.mom)}</div>
 
-      <div className="space-y-2 pt-3 border-t border-[#0B2545]/10">
+      <div className="space-y-2.5 pt-3 border-t border-[#0B2545]/10">
         {data.legendItems.map((item) => (
           <div
             key={item.nama}
-            className="flex items-start sm:items-center justify-between gap-3 text-xs sm:text-sm"
+            className="flex items-start sm:items-center justify-between gap-3"
           >
             <div className="flex items-start sm:items-center gap-2.5 min-w-0">
               <span
@@ -338,19 +366,19 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
                 style={{ backgroundColor: item.warna }}
               />
               <div className="min-w-0">
-                <div className="text-[#1E3A5F] font-semibold truncate">
+                <div className="text-[13px] sm:text-sm font-semibold leading-[1.4] text-[#1E3A5F] truncate">
                   {item.nama}
                 </div>
-                <div className="sm:hidden text-[11px] font-medium text-[#334E68] tabular-nums">
+                <div className="sm:hidden text-[11.5px] font-medium leading-snug text-[#334E68] tabular-nums">
                   {formatRupiah(item.nominal)}
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0">
-              <span className="hidden sm:inline text-xs font-semibold text-[#334E68] tabular-nums">
+              <span className="hidden sm:inline text-[13px] font-medium leading-none text-[#334E68] tabular-nums">
                 {formatRupiah(item.nominal)}
               </span>
-              <span className="font-extrabold text-[#0B2545] tabular-nums min-w-[2.5rem] text-right">
+              <span className="text-[13px] sm:text-sm font-bold leading-none text-[#0B2545] tabular-nums min-w-[2.6rem] text-right">
                 {item.persen}%
               </span>
             </div>
@@ -361,17 +389,12 @@ export default function KasChart({ transaksi }: { transaksi: TransaksiKas[] }) {
   );
 
   return (
-    <div className="w-full bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl sm:rounded-3xl shadow-md p-4 sm:p-6 space-y-4 sm:space-y-5">
+    <div className="w-full font-sans bg-white/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl sm:rounded-3xl shadow-md p-4 sm:p-6 space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <h2
-          className="text-base sm:text-lg lg:text-xl font-bold text-[#0B2545] leading-tight"
-          style={{ fontFamily: "var(--font-roboto-slab), Georgia, serif" }}
-        >
+        <h2 className={SECTION_TITLE_CLASS} style={FONT_DISPLAY_STYLE}>
           Laporan Keuangan Masjid
         </h2>
-        <span className="text-[11px] sm:text-xs font-bold text-[#1B5E94] uppercase tracking-wider">
-          Pemasukan &amp; Pengeluaran
-        </span>
+        <span className={EYEBROW_CLASS}>Pemasukan &amp; Pengeluaran</span>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
