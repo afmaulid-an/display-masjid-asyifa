@@ -1,5 +1,7 @@
 "use client";
 
+import PengaturanKecepatanRunningText from "@/components/PengaturanKecepatanRunningText";
+<PengaturanKecepatanRunningText isSuperAdmin={isSuperAdmin} />
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
