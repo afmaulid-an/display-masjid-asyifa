@@ -820,7 +820,7 @@ export default function MasjidDisplayPage() {
           </div>
         </section>
 
-        {/* PANEL KANAN (5 KOLOM): SALDO KAS + [SOSIAL MEDIA | QRIS & BSI] */}
+        {/* PANEL KANAN (5 KOLOM): SALDO KAS + [QRIS & BSI | SOSIAL MEDIA] */}
         <aside className="lg:col-span-5 flex flex-col justify-center gap-3 xl:gap-3 2xl:gap-4 min-h-0">
           {/* KARTU SALDO KAS MASJID (TINGGI PROPORSIONAL MENGIKUTI TEKS) */}
           <div className="shrink-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 lg:px-5 lg:py-3.5 xl:px-6 xl:py-4 2xl:px-7 2xl:py-5 shadow-xl">
@@ -860,41 +860,10 @@ export default function MasjidDisplayPage() {
             </div>
           </div>
 
-          {/* BARIS BAWAH: KOTAK SOSIAL MEDIA (KIRI) & KOTAK BARCODE INFAK + BSI (KANAN) */}
-          <div className="shrink-0 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2.5 xl:gap-3 2xl:gap-3.5 min-w-0">
-            {/* KARTU SOSIAL MEDIA (TERPISAH, RATA KANAN, ICON SAJA) */}
-            <div className="bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 2xl:px-5 2xl:py-4 shadow-xl flex flex-col justify-center min-w-0">
-              <div
-                className="text-right font-bold text-[#1B5E94] mb-1.5 2xl:mb-2 leading-tight tracking-[0.02em]"
-                style={{
-                  fontFamily: "var(--font-lora), Georgia, serif",
-                  fontSize: "clamp(0.82rem, 1vw, 1.2rem)",
-                }}
-              >
-                Find us on :
-              </div>
-
-              <div
-                className="flex flex-col gap-1.5 xl:gap-2 2xl:gap-2.5"
-                style={{ fontSize: "clamp(0.69rem, 0.91vw, 1.04rem)" }}
-              >
-                {SOCIAL_MEDIA_LIST.map((sos) => (
-                  <div
-                    key={sos.key}
-                    className="flex items-center justify-end gap-1.5 2xl:gap-2 leading-snug min-w-0"
-                  >
-                    <SocialIcon type={sos.key} />
-                    <span className="text-[#1B5E94] font-bold shrink-0">:</span>
-                    <span className="text-[#0B2545] font-semibold text-right min-w-0 break-words xl:whitespace-nowrap">
-                      {sos.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
+          {/* BARIS BAWAH: KOTAK BARCODE INFAK + BSI (KIRI) & KOTAK SOSIAL MEDIA (KANAN) */}
+          <div className="shrink-0 flex flex-col sm:flex-row sm:items-start gap-2.5 xl:gap-3 2xl:gap-3.5 min-w-0">
             {/* KARTU QRIS INFAK: LABEL DI ATAS, BARCODE TENGAH, LOGO BSI DI BAWAH */}
-            <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-2.5 2xl:px-4 2xl:py-3 shadow-xl flex flex-col items-center justify-center">
+            <div className="w-full sm:flex-1 min-w-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-2.5 2xl:px-4 2xl:py-3 shadow-xl flex flex-col items-center justify-center">
               <div
                 className="flex flex-col items-center mx-auto max-w-full"
                 style={{ width: "clamp(8.5rem, 22vh, 15.5rem)" }}
@@ -919,6 +888,36 @@ export default function MasjidDisplayPage() {
                     style={{ maxHeight: "clamp(3.25rem, 9vh, 6.25rem)" }}
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* KARTU SOSIAL MEDIA (RATA KIRI, UKURAN PAS MENGIKUTI TEKS, TANPA TITIK DUA) */}
+            <div className="w-fit max-w-full sm:max-w-[60%] xl:max-w-[64%] 2xl:max-w-none shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 2xl:px-4 2xl:py-3.5 shadow-xl flex flex-col justify-start min-w-0">
+              <div
+                className="text-left font-bold text-[#1B5E94] mb-1.5 2xl:mb-2 leading-tight tracking-[0.02em]"
+                style={{
+                  fontFamily: "var(--font-lora), Georgia, serif",
+                  fontSize: "clamp(0.82rem, 1vw, 1.2rem)",
+                }}
+              >
+                Find us on :
+              </div>
+
+              <div
+                className="flex flex-col gap-1.5 xl:gap-2 2xl:gap-2.5"
+                style={{ fontSize: "clamp(0.69rem, 0.91vw, 1.04rem)" }}
+              >
+                {SOCIAL_MEDIA_LIST.map((sos) => (
+                  <div
+                    key={sos.key}
+                    className="flex items-center justify-start gap-2 2xl:gap-2.5 leading-snug min-w-0"
+                  >
+                    <SocialIcon type={sos.key} />
+                    <span className="text-[#0B2545] font-semibold text-left min-w-0 break-words xl:whitespace-nowrap">
+                      {sos.label}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
