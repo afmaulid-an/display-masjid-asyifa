@@ -611,7 +611,8 @@ export default function MasjidDisplayPage() {
         </div>
 
         <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3 pb-2.5">
-          <div className="animate-marquee text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545] whitespace-nowrap">
+          <div className="animate-marquee text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545] whitespace-nowrap" 
+            style={{ animationDuration: DURASI_RUNNING_TEXT }}>
             {runningTexts.length > 0 ? (
               runningTexts.map((r, idx) => (
                 <React.Fragment key={r.id}>
