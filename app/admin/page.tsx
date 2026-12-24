@@ -1,7 +1,6 @@
 "use client";
 
 import PengaturanKecepatanRunningText from "@/components/PengaturanKecepatanRunningText";
-<PengaturanKecepatanRunningText isSuperAdmin={isSuperAdmin} />
 import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -2298,7 +2297,7 @@ export default function AdminMasjidPage() {
                     <strong className="font-bold text-[#0B2545]">
                       {filterJenis === "pemasukan" ? "Pemasukan" : "Pengeluaran"}
                     </strong>{" "}
-                    • {labelPeriodeAktif}
+- {labelPeriodeAktif}
                   </p>
                 </div>
                 <span className="px-2.5 py-1.5 rounded-full bg-[#4688BD]/15 text-[#1B5E94] text-[11px] sm:text-xs font-bold leading-none tabular-nums shrink-0">
@@ -2708,7 +2707,7 @@ export default function AdminMasjidPage() {
                   <strong className="font-semibold text-[#0B2545]">
                     {filterJenis === "pemasukan" ? "pemasukan" : "pengeluaran"}
                   </strong>{" "}
-                  • {labelPeriodeAktif}
+- {labelPeriodeAktif}
                 </div>
                 <div
                   className={
@@ -3114,6 +3113,8 @@ export default function AdminMasjidPage() {
                 Teks berjalan yang tampil di bagian bawah (footer) layar TV.
               </p>
             </div>
+
+            <PengaturanKecepatanRunningText isSuperAdmin={isSuperAdmin} />
 
             <form
               onSubmit={tambahRunning}
