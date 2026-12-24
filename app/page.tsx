@@ -19,13 +19,158 @@ import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
 import { Maximize, Wallet } from "lucide-react";
 
-// Kalibrasi geser horizontal (px) untuk logo BSI jika diperlukan.
-// Angka negatif = geser ke kiri (mendekat ke QR), positif = geser ke kanan.
-const GESER_KIRI_BSI = "0px";
+type PengaturanMasjidExt = PengaturanMasjid & {
+  kecepatan_running_text?: number | null;
+};
 
-// Kecepatan running text dalam piksel per detik (makin kecil angkanya, makin pelan).
-// Patokan: 45 = sangat santai, 60 = nyaman dibaca di TV, 80 = agak cepat.
-const KECEPATAN_RUNNING_TEXT = 60;
+const DEFAULT_KECEPATAN_RUNNING_TEXT = 60;
+const CACHE_RUNNING_TEXT_KEY = "cache_running_text_v1";
+const CACHE_KECEPATAN_RT_KEY = "cache_kecepatan_rt_v1";
+
+type SocialKey = "instagram" | "facebook" | "youtube" | "tiktok" | "website";
+
+const SOCIAL_MEDIA_LIST: { key: SocialKey; label: string }[] = [
+  { key: "instagram", label: "@masjid.asysyifarsml" },
+  { key: "facebook", label: "Masjid Asy-Syifa" },
+  { key: "youtube", label: "@MasjidAsySyifaRSML" },
+  { key: "tiktok", label: "masjid_asysyifarsml" },
+  { key: "website", label: "https://www.masjidasyifalamongan.com/" },
+];
+
+function SocialIcon({ type }: { type: SocialKey }) {
+  const sizeStyle: React.CSSProperties = {
+    width: "1.2em",
+    height: "1.2em",
+  };
+
+  if (type === "instagram") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        style={sizeStyle}
+        className="shrink-0"
+        aria-label="Instagram"
+      >
+        <defs>
+          <linearGradient
+            id="ig-grad-asyifa"
+            x1="0%"
+            y1="100%"
+            x2="100%"
+            y2="0%"
+          >
+            <stop offset="0%" stopColor="#F58529" />
+            <stop offset="40%" stopColor="#DD2A7B" />
+            <stop offset="75%" stopColor="#8134AF" />
+            <stop offset="100%" stopColor="#515BD4" />
+          </linearGradient>
+        </defs>
+        <rect width="24" height="24" rx="6" fill="url(#ig-grad-asyifa)" />
+        <rect
+          x="5.2"
+          y="5.2"
+          width="13.6"
+          height="13.6"
+          rx="4"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.9"
+        />
+        <circle
+          cx="12"
+          cy="12"
+          r="3.1"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="1.9"
+        />
+        <circle cx="16.1" cy="7.9" r="1.05" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+
+  if (type === "facebook") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        style={sizeStyle}
+        className="shrink-0"
+        aria-label="Facebook"
+      >
+        <rect width="24" height="24" rx="6" fill="#1877F2" />
+        <path
+          d="M13.6 20v-7h2.4l.4-2.8h-2.8V8.4c0-.8.2-1.4 1.4-1.4h1.5V4.5c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2H8.2V13h2.4v7h3z"
+          fill="#FFFFFF"
+        />
+      </svg>
+    );
+  }
+
+  if (type === "youtube") {
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        style={sizeStyle}
+        className="shrink-0"
+        aria-label="YouTube"
+      >
+        <rect width="24" height="24" rx="6" fill="#FF0000" />
+        <path
+          d="M19.2 8.7c-.2-.7-.7-1.2-1.4-1.4C16.6 7 12 7 12 7s-4.6 0-5.8.3c-.7.2-1.2.7-1.4 1.4C4.5 9.9 4.5 12 4.5 12s0 2.1.3 3.3c.2.7.7 1.2 1.4 1.4C7.4 17 12 17 12 17s4.6 0 5.8-.3c.7-.2 1.2-.7 1.4-1.4.3-1.2.3-3.3.3-3.3s0-2.1-.3-3.3z"
+          fill="#FFFFFF"
+        />
+        <polygon points="10.4,9.8 14.7,12 10.4,14.2" fill="#FF0000" />
+      </svg>
+    );
+  }
+
+  if (type === "tiktok") {
+    const notePath =
+      "M12.5 5H14.8C14.8 6.9 16.1 8.2 18 8.3V10.6C16.7 10.5 15.6 10.1 14.8 9.4V14.8A4.5 4.5 0 1 1 10.3 10.3V12.6A2.2 2.2 0 1 0 12.5 14.8Z";
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        style={sizeStyle}
+        className="shrink-0"
+        aria-label="TikTok"
+      >
+        <rect width="24" height="24" rx="6" fill="#0F172A" />
+        <path d={notePath} fill="#25F4EE" transform="translate(-0.7, -0.5)" />
+        <path d={notePath} fill="#FE2C55" transform="translate(0.7, 0.5)" />
+        <path d={notePath} fill="#FFFFFF" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      style={sizeStyle}
+      className="shrink-0"
+      aria-label="Website"
+    >
+      <rect width="24" height="24" rx="6" fill="#1B5E94" />
+      <circle
+        cx="12"
+        cy="12"
+        r="6.8"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+      />
+      <ellipse
+        cx="12"
+        cy="12"
+        rx="3.1"
+        ry="6.8"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="1.5"
+      />
+      <path d="M5.5 9.8h13M5.5 14.2h13" stroke="#FFFFFF" strokeWidth="1.5" />
+    </svg>
+  );
+}
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
@@ -55,33 +200,41 @@ function bersihkanHijriah(teks?: string): string {
 function RunningTextMarquee({
   items,
   fallbackText,
-  speedPxPerSec = 60,
+  speedPxPerSec = DEFAULT_KECEPATAN_RUNNING_TEXT,
 }: {
   items: RunningText[];
   fallbackText: string;
   speedPxPerSec?: number;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
   const singleRef = useRef<HTMLDivElement | null>(null);
-  const [config, setConfig] = useState({ repeatCount: 1, durationSec: 30 });
+  const offsetRef = useRef<number>(0);
+  const singleWidthRef = useRef<number>(0);
+  const speedRef = useRef<number>(speedPxPerSec);
+  const [repeatCount, setRepeatCount] = useState<number>(3);
 
-  const daftarTeks = useMemo(
-    () =>
-      items.length > 0
-        ? items.map((r) => ({ id: String(r.id), teks: r.teks }))
-        : [{ id: "default", teks: fallbackText }],
-    [items, fallbackText]
-  );
+  useEffect(() => {
+    speedRef.current = Math.max(15, Math.min(250, Number(speedPxPerSec) || 60));
+  }, [speedPxPerSec]);
+
+  const daftarTeks = useMemo(() => {
+    const valid = items
+      .filter((r) => (r.teks || "").trim().length > 0)
+      .map((r) => ({ id: String(r.id), teks: r.teks.trim() }));
+    return valid.length > 0 ? valid : [{ id: "default", teks: fallbackText }];
+  }, [items, fallbackText]);
 
   const contentKey = useMemo(
     () => daftarTeks.map((d) => d.id + ":" + d.teks).join("||"),
     [daftarTeks]
   );
 
+  // Ukur lebar 1 set teks & tentukan jumlah duplikasi agar layar selalu penuh tanpa jeda
   useEffect(() => {
     let cancelled = false;
 
-    const hitung = () => {
+    const ukur = () => {
       if (cancelled) return;
       const container = containerRef.current;
       const single = singleRef.current;
@@ -89,105 +242,105 @@ function RunningTextMarquee({
 
       const containerW = container.getBoundingClientRect().width;
       const singleW = single.getBoundingClientRect().width;
-      if (containerW <= 0 || singleW <= 0) return;
+      if (singleW <= 0) return;
 
-      // Pastikan setengah jalur minimal selebar area terlihat agar tanpa celah kosong
-      const needed = Math.max(1, Math.ceil(containerW / singleW));
-      const halfWidth = singleW * needed;
-      const durasi = Math.max(8, halfWidth / Math.max(15, speedPxPerSec));
+      singleWidthRef.current = singleW;
+      offsetRef.current = offsetRef.current % singleW;
 
-      setConfig((prev) =>
-        prev.repeatCount === needed &&
-        Math.abs(prev.durationSec - durasi) < 0.25
-          ? prev
-          : { repeatCount: needed, durationSec: durasi }
-      );
+      if (containerW > 0) {
+        const needed = Math.max(2, Math.ceil(containerW / singleW) + 1);
+        setRepeatCount((prev) => (prev === needed ? prev : needed));
+      }
     };
 
-    hitung();
-    const raf = requestAnimationFrame(hitung);
+    ukur();
+    const raf = requestAnimationFrame(ukur);
     if (typeof document !== "undefined" && document.fonts?.ready) {
-      document.fonts.ready.then(hitung).catch(() => {});
+      document.fonts.ready.then(ukur).catch(() => {});
     }
 
     const ro =
       typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(hitung)
+        ? new ResizeObserver(ukur)
         : null;
     if (ro) {
       if (containerRef.current) ro.observe(containerRef.current);
       if (singleRef.current) ro.observe(singleRef.current);
     }
-    window.addEventListener("resize", hitung);
+    window.addEventListener("resize", ukur);
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
       if (ro) ro.disconnect();
-      window.removeEventListener("resize", hitung);
+      window.removeEventListener("resize", ukur);
     };
-  }, [contentKey, speedPxPerSec]);
+  }, [contentKey]);
 
-  const renderSatuSet = (keyPrefix: string, attachRef: boolean) => (
-    <div
-      key={keyPrefix}
-      ref={attachRef ? singleRef : undefined}
-      className="flex items-center shrink-0 whitespace-nowrap"
-    >
-      {daftarTeks.map((item) => (
-        <React.Fragment key={keyPrefix + "-" + item.id}>
-          <span>{item.teks}</span>
-          <span
-            aria-hidden="true"
-            className="inline-block mx-8 lg:mx-10 xl:mx-12 2xl:mx-14 text-[#1B5E94]"
-          >
-            ✦
-          </span>
-        </React.Fragment>
-      ))}
-    </div>
-  );
+  // Engine scroll requestAnimationFrame: langsung muncul di x=0, loop mulus tanpa jeda
+  useEffect(() => {
+    let rafId = 0;
+    let lastTime = performance.now();
 
-  const copies = Array.from({ length: config.repeatCount }, (_, i) => i);
+    const frame = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+      lastTime = now;
+
+      const track = trackRef.current;
+      const single = singleRef.current;
+      if (track && single) {
+        let singleW = singleWidthRef.current;
+        if (singleW <= 0) {
+          singleW = single.getBoundingClientRect().width;
+          singleWidthRef.current = singleW;
+        }
+        if (singleW > 0) {
+          offsetRef.current =
+            (offsetRef.current + speedRef.current * dt) % singleW;
+          track.style.transform =
+            "translate3d(" + -offsetRef.current.toFixed(2) + "px, 0, 0)";
+        }
+      }
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    rafId = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafId);
+  }, []);
+
+  const copies = Array.from({ length: repeatCount }, (_, i) => i);
 
   return (
     <div
       ref={containerRef}
-      className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3 pb-2.5"
-      style={{
-        maskImage:
-          "linear-gradient(to right, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%)",
-        WebkitMaskImage:
-          "linear-gradient(to right, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%)",
-      }}
+      className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-4 pt-3 pb-2.5"
     >
-      <style>{`
-        @keyframes marquee-seamless {
-          0% { transform: translate3d(0, 0, 0); }
-          100% { transform: translate3d(-50%, 0, 0); }
-        }
-        .marquee-track-seamless {
-          display: flex;
-          width: max-content;
-          will-change: transform;
-          animation-name: marquee-seamless;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-        }
-      `}</style>
       <div
-        key={contentKey}
-        className="marquee-track-seamless text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545]"
-        style={{ animationDuration: config.durationSec.toFixed(2) + "s" }}
+        ref={trackRef}
+        className="flex w-max items-center will-change-transform text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545]"
+        style={{ transform: "translate3d(0, 0, 0)" }}
       >
-        {/* Jalur 1 */}
-        <div className="flex items-center shrink-0">
-          {copies.map((i) => renderSatuSet("a-" + i, i === 0))}
-        </div>
-        {/* Jalur 2 (duplikat identik agar putaran menyambung tanpa jeda) */}
-        <div className="flex items-center shrink-0" aria-hidden="true">
-          {copies.map((i) => renderSatuSet("b-" + i, false))}
-        </div>
+        {copies.map((copyIdx) => (
+          <div
+            key={"copy-" + copyIdx}
+            ref={copyIdx === 0 ? singleRef : undefined}
+            aria-hidden={copyIdx > 0}
+            className="flex items-center shrink-0 whitespace-nowrap"
+          >
+            {daftarTeks.map((item) => (
+              <React.Fragment key={"copy-" + copyIdx + "-" + item.id}>
+                <span>{item.teks}</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-block mx-5 lg:mx-6 xl:mx-7 2xl:mx-8 text-[#1B5E94]"
+                >
+                  ✦
+                </span>
+              </React.Fragment>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );
@@ -286,7 +439,7 @@ function Mp4SlidePlayer({
 }
 
 export default function MasjidDisplayPage() {
-  const [settings, setSettings] = useState<PengaturanMasjid>({
+  const [settings, setSettings] = useState<PengaturanMasjidExt>({
     id: 1,
     nama_masjid: "Masjid Asyifa",
     alamat: "Kota Lamongan, Kab. Lamongan, Jawa Timur",
@@ -299,9 +452,13 @@ export default function MasjidDisplayPage() {
     iqomah_maghrib: 7,
     iqomah_isya: 10,
     durasi_slide_detik: 15,
+    kecepatan_running_text: DEFAULT_KECEPATAN_RUNNING_TEXT,
   });
 
   const [runningTexts, setRunningTexts] = useState<RunningText[]>([]);
+  const [kecepatanRunningText, setKecepatanRunningText] = useState<number>(
+    DEFAULT_KECEPATAN_RUNNING_TEXT
+  );
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
   const [jadwal, setJadwal] = useState<JadwalSholatHarian | null>(null);
@@ -313,6 +470,25 @@ export default function MasjidDisplayPage() {
     sholat: string;
     sisaDetik: number;
   }>({ aktif: false, sholat: "", sisaDetik: 0 });
+
+  // Baca cache lokal segera saat halaman dibuka supaya running text tidak menunggu jaringan
+  useEffect(() => {
+    try {
+      const cachedRun = localStorage.getItem(CACHE_RUNNING_TEXT_KEY);
+      if (cachedRun) {
+        const parsed = JSON.parse(cachedRun);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setRunningTexts(parsed as RunningText[]);
+        }
+      }
+      const cachedSpeed = Number(localStorage.getItem(CACHE_KECEPATAN_RT_KEY));
+      if (Number.isFinite(cachedSpeed) && cachedSpeed >= 20 && cachedSpeed <= 200) {
+        setKecepatanRunningText(cachedSpeed);
+      }
+    } catch {
+      // abaikan jika cache tidak valid / storage tidak tersedia
+    }
+  }, []);
 
   const loadSemuaData = useCallback(async () => {
     const [resSet, resRun, resMed, resKas] = await Promise.all([
@@ -333,8 +509,27 @@ export default function MasjidDisplayPage() {
         .order("tanggal", { ascending: false }),
     ]);
 
-    if (resSet.data) setSettings(resSet.data);
-    if (resRun.data) setRunningTexts(resRun.data);
+    if (resSet.data) {
+      const dataSet = resSet.data as PengaturanMasjidExt;
+      setSettings(dataSet);
+      const rawSpeed = Number(dataSet.kecepatan_running_text);
+      if (Number.isFinite(rawSpeed) && rawSpeed >= 20 && rawSpeed <= 200) {
+        setKecepatanRunningText(rawSpeed);
+        try {
+          localStorage.setItem(CACHE_KECEPATAN_RT_KEY, String(rawSpeed));
+        } catch {
+          // abaikan
+        }
+      }
+    }
+    if (resRun.data) {
+      setRunningTexts(resRun.data);
+      try {
+        localStorage.setItem(CACHE_RUNNING_TEXT_KEY, JSON.stringify(resRun.data));
+      } catch {
+        // abaikan
+      }
+    }
     if (resMed.data) setMediaList(resMed.data);
     if (resKas.data) setTransaksi(resKas.data);
   }, []);
@@ -625,8 +820,8 @@ export default function MasjidDisplayPage() {
           </div>
         </section>
 
-        {/* PANEL KANAN: KEDUA KARTU PROPORSIONAL & TERPUSAT VERTIKAL (5 KOLOM) */}
-        <aside className="lg:col-span-5 flex flex-col justify-center gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
+        {/* PANEL KANAN (5 KOLOM): SALDO KAS + [SOSIAL MEDIA | QRIS & BSI] */}
+        <aside className="lg:col-span-5 flex flex-col justify-center gap-3 xl:gap-3 2xl:gap-4 min-h-0">
           {/* KARTU SALDO KAS MASJID (TINGGI PROPORSIONAL MENGIKUTI TEKS) */}
           <div className="shrink-0 flex flex-col justify-center bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB] rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 lg:px-5 lg:py-3.5 xl:px-6 xl:py-4 2xl:px-7 2xl:py-5 shadow-xl">
             <div className="flex items-center gap-2.5 2xl:gap-3 text-[#1B5E94]">
@@ -665,37 +860,66 @@ export default function MasjidDisplayPage() {
             </div>
           </div>
 
-          {/* KARTU QRIS INFAK & LOGO BSI (LOGO BSI TEPAT TENGAH DENGAN QRIS) */}
-          <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-4 py-3 sm:px-5 sm:py-3 lg:px-4 lg:py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-4 shadow-xl flex flex-col sm:grid sm:grid-cols-[auto_minmax(0,auto)] items-center justify-center sm:justify-center gap-y-1.5 sm:gap-y-1 sm:gap-x-4 lg:gap-x-4 xl:gap-x-5 2xl:gap-x-6">
-            {/* Kiri Atas: QR Code */}
-            <div
-              className="order-1 sm:col-start-1 sm:row-start-1 aspect-square max-w-full bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center shrink-0"
-              style={{ width: "clamp(7rem, 27vh, 19rem)" }}
-            >
-              <img
-                src="/qris-infak.png"
-                alt="QRIS Infak Masjid Asy-Syifa'"
-                className="w-full h-full object-contain"
-              />
+          {/* BARIS BAWAH: KOTAK SOSIAL MEDIA (KIRI) & KOTAK BARCODE INFAK + BSI (KANAN) */}
+          <div className="shrink-0 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2.5 xl:gap-3 2xl:gap-3.5 min-w-0">
+            {/* KARTU SOSIAL MEDIA (TERPISAH, RATA KANAN, ICON SAJA) */}
+            <div className="bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 2xl:px-5 2xl:py-4 shadow-xl flex flex-col justify-center min-w-0">
+              <div
+                className="text-right font-bold text-[#1B5E94] mb-1.5 2xl:mb-2 leading-tight tracking-[0.02em]"
+                style={{
+                  fontFamily: "var(--font-lora), Georgia, serif",
+                  fontSize: "clamp(0.82rem, 1vw, 1.2rem)",
+                }}
+              >
+                Find us on :
+              </div>
+
+              <div
+                className="flex flex-col gap-1.5 xl:gap-2 2xl:gap-2.5"
+                style={{ fontSize: "clamp(0.69rem, 0.91vw, 1.04rem)" }}
+              >
+                {SOCIAL_MEDIA_LIST.map((sos) => (
+                  <div
+                    key={sos.key}
+                    className="flex items-center justify-end gap-1.5 2xl:gap-2 leading-snug min-w-0"
+                  >
+                    <SocialIcon type={sos.key} />
+                    <span className="text-[#1B5E94] font-bold shrink-0">:</span>
+                    <span className="text-[#0B2545] font-semibold text-right min-w-0 break-words xl:whitespace-nowrap">
+                      {sos.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            {/* Kiri Bawah: Keterangan "Pindai untuk infak" */}
-            <span className="order-2 sm:col-start-1 sm:row-start-2 text-center mt-0.5 2xl:mt-1 text-xs xl:text-[0.8rem] 2xl:text-[1rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
-              Pindai untuk infak
-            </span>
+            {/* KARTU QRIS INFAK: LABEL DI ATAS, BARCODE TENGAH, LOGO BSI DI BAWAH */}
+            <div className="shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-2.5 2xl:px-4 2xl:py-3 shadow-xl flex flex-col items-center justify-center">
+              <div
+                className="flex flex-col items-center mx-auto max-w-full"
+                style={{ width: "clamp(8.5rem, 22vh, 15.5rem)" }}
+              >
+                <span className="mb-1.5 2xl:mb-2 text-center text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
+                  Pindai untuk infak
+                </span>
 
-            {/* Kanan: Logo BSI tepat di tengah vertikal & horizontal terhadap QR Code */}
-            <div className="order-3 sm:col-start-2 sm:row-start-1 self-center justify-self-center w-full min-w-0 flex items-center justify-center mt-2 sm:mt-0">
-              <img
-                src="/logo-bsi.png"
-                alt="Bank Syariah Indonesia"
-                className="block w-auto h-auto max-w-full object-contain object-center"
-                style={{
-                  maxHeight: "clamp(4.5rem, 16vh, 11.5rem)",
-                  maxWidth: "min(100%, 23rem)",
-                  transform: "translateX(" + GESER_KIRI_BSI + ")",
-                }}
-              />
+                <div className="w-full aspect-square bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center">
+                  <img
+                    src="/qris-infak.png"
+                    alt="QRIS Infak Masjid Asy-Syifa'"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+
+                <div className="w-full mt-2 2xl:mt-2.5 flex items-center justify-center">
+                  <img
+                    src="/logo-bsi.png"
+                    alt="Bank Syariah Indonesia"
+                    className="block w-full h-auto object-contain object-center"
+                    style={{ maxHeight: "clamp(3.25rem, 9vh, 6.25rem)" }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </aside>
@@ -761,7 +985,7 @@ export default function MasjidDisplayPage() {
             settings.nama_masjid +
             " — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai."
           }
-          speedPxPerSec={KECEPATAN_RUNNING_TEXT}
+          speedPxPerSec={kecepatanRunningText}
         />
 
         <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5">
