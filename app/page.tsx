@@ -22,7 +22,10 @@ import { Maximize, Wallet } from "lucide-react";
 // Kalibrasi geser horizontal (px) untuk logo BSI jika diperlukan.
 // Angka negatif = geser ke kiri (mendekat ke QR), positif = geser ke kanan.
 const GESER_KIRI_BSI = "0px";
-const DURASI_RUNNING_TEXT = "50s";
+
+// Kecepatan running text dalam piksel per detik (makin kecil angkanya, makin pelan).
+// Patokan: 45 = sangat santai, 60 = nyaman dibaca di TV, 80 = agak cepat.
+const KECEPATAN_RUNNING_TEXT = 60;
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
@@ -47,6 +50,147 @@ function bersihkanHijriah(teks?: string): string {
     .replace(/\s{2,}/g, " ")
     .trim();
   return bersih || "Kalender Hijriah";
+}
+
+function RunningTextMarquee({
+  items,
+  fallbackText,
+  speedPxPerSec = 60,
+}: {
+  items: RunningText[];
+  fallbackText: string;
+  speedPxPerSec?: number;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const singleRef = useRef<HTMLDivElement | null>(null);
+  const [config, setConfig] = useState({ repeatCount: 1, durationSec: 30 });
+
+  const daftarTeks = useMemo(
+    () =>
+      items.length > 0
+        ? items.map((r) => ({ id: String(r.id), teks: r.teks }))
+        : [{ id: "default", teks: fallbackText }],
+    [items, fallbackText]
+  );
+
+  const contentKey = useMemo(
+    () => daftarTeks.map((d) => d.id + ":" + d.teks).join("||"),
+    [daftarTeks]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const hitung = () => {
+      if (cancelled) return;
+      const container = containerRef.current;
+      const single = singleRef.current;
+      if (!container || !single) return;
+
+      const containerW = container.getBoundingClientRect().width;
+      const singleW = single.getBoundingClientRect().width;
+      if (containerW <= 0 || singleW <= 0) return;
+
+      // Pastikan setengah jalur minimal selebar area terlihat agar tanpa celah kosong
+      const needed = Math.max(1, Math.ceil(containerW / singleW));
+      const halfWidth = singleW * needed;
+      const durasi = Math.max(8, halfWidth / Math.max(15, speedPxPerSec));
+
+      setConfig((prev) =>
+        prev.repeatCount === needed &&
+        Math.abs(prev.durationSec - durasi) < 0.25
+          ? prev
+          : { repeatCount: needed, durationSec: durasi }
+      );
+    };
+
+    hitung();
+    const raf = requestAnimationFrame(hitung);
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      document.fonts.ready.then(hitung).catch(() => {});
+    }
+
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(hitung)
+        : null;
+    if (ro) {
+      if (containerRef.current) ro.observe(containerRef.current);
+      if (singleRef.current) ro.observe(singleRef.current);
+    }
+    window.addEventListener("resize", hitung);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", hitung);
+    };
+  }, [contentKey, speedPxPerSec]);
+
+  const renderSatuSet = (keyPrefix: string, attachRef: boolean) => (
+    <div
+      key={keyPrefix}
+      ref={attachRef ? singleRef : undefined}
+      className="flex items-center shrink-0 whitespace-nowrap"
+    >
+      {daftarTeks.map((item) => (
+        <React.Fragment key={keyPrefix + "-" + item.id}>
+          <span>{item.teks}</span>
+          <span
+            aria-hidden="true"
+            className="inline-block mx-8 lg:mx-10 xl:mx-12 2xl:mx-14 text-[#1B5E94]"
+          >
+            ✦
+          </span>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+
+  const copies = Array.from({ length: config.repeatCount }, (_, i) => i);
+
+  return (
+    <div
+      ref={containerRef}
+      className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3 pb-2.5"
+      style={{
+        maskImage:
+          "linear-gradient(to right, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%)",
+        WebkitMaskImage:
+          "linear-gradient(to right, transparent 0%, black 24px, black calc(100% - 24px), transparent 100%)",
+      }}
+    >
+      <style>{`
+        @keyframes marquee-seamless {
+          0% { transform: translate3d(0, 0, 0); }
+          100% { transform: translate3d(-50%, 0, 0); }
+        }
+        .marquee-track-seamless {
+          display: flex;
+          width: max-content;
+          will-change: transform;
+          animation-name: marquee-seamless;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+        }
+      `}</style>
+      <div
+        key={contentKey}
+        className="marquee-track-seamless text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545]"
+        style={{ animationDuration: config.durationSec.toFixed(2) + "s" }}
+      >
+        {/* Jalur 1 */}
+        <div className="flex items-center shrink-0">
+          {copies.map((i) => renderSatuSet("a-" + i, i === 0))}
+        </div>
+        {/* Jalur 2 (duplikat identik agar putaran menyambung tanpa jeda) */}
+        <div className="flex items-center shrink-0" aria-hidden="true">
+          {copies.map((i) => renderSatuSet("b-" + i, false))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Mp4SlidePlayer({
@@ -610,30 +754,15 @@ export default function MasjidDisplayPage() {
           </div>
         </div>
 
-        <div className="flex-1 min-w-0 overflow-hidden flex items-center px-3 lg:px-5 pt-3 pb-2.5">
-          <div className="animate-marquee text-base sm:text-lg lg:text-xl xl:text-2xl 2xl:text-[1.8rem] font-semibold tracking-[0.005em] text-[#0B2545] whitespace-nowrap" 
-            style={{ animationDuration: DURASI_RUNNING_TEXT }}>
-            {runningTexts.length > 0 ? (
-              runningTexts.map((r, idx) => (
-                <React.Fragment key={r.id}>
-                  {idx > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="inline-block mx-8 lg:mx-10 xl:mx-12 2xl:mx-14 text-[#1B5E94]"
-                    >
-                      ✦
-                    </span>
-                  )}
-                  <span>{r.teks}</span>
-                </React.Fragment>
-              ))
-            ) : (
-              <span>
-                Selamat datang di {settings.nama_masjid} — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai.
-              </span>
-            )}
-          </div>
-        </div>
+        <RunningTextMarquee
+          items={runningTexts}
+          fallbackText={
+            "Selamat datang di " +
+            settings.nama_masjid +
+            " — Luruskan dan rapatkan shaf sebelum sholat berjamaah dimulai."
+          }
+          speedPxPerSec={KECEPATAN_RUNNING_TEXT}
+        />
 
         <div className="shrink-0 flex flex-col items-end justify-center text-right bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5">
           <div className="text-xl sm:text-3xl lg:text-4xl xl:text-[2.65rem] 2xl:text-[3.35rem] font-sans font-bold tabular-nums text-[#0B2545] leading-none tracking-[-0.02em]">
