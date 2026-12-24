@@ -21,7 +21,7 @@
 .animate-marquee {
   display: inline-block;
   white-space: nowrap;
-  animation: marquee 28s linear infinite;
+  animation: marquee 50s linear infinite;
 }
 
 /* Khusus Tailwind CSS v4 (lewati blok @theme ini jika memakai Tailwind v3) */
