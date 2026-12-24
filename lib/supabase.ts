@@ -18,6 +18,7 @@ export interface PengaturanMasjid {
   iqomah_maghrib: number;
   iqomah_isya: number;
   durasi_slide_detik: number;
+  kecepatan_running_text?: number;
 }
 
 export interface Pengumuman {
