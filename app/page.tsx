@@ -34,7 +34,7 @@ const SOCIAL_MEDIA_LIST: { key: SocialKey; label: string }[] = [
   { key: "facebook", label: "Masjid Asy-Syifa" },
   { key: "youtube", label: "@MasjidAsySyifaRSML" },
   { key: "tiktok", label: "masjid_asysyifarsml" },
-  { key: "website", label: "https://www.masjidasyifalamongan.com/" },
+  { key: "website", label: "www.masjidasyifalamongan.com" },
 ];
 
 function SocialIcon({ type }: { type: SocialKey }) {
@@ -860,39 +860,46 @@ export default function MasjidDisplayPage() {
             </div>
           </div>
 
-          {/* BARIS BAWAH: KOTAK BARCODE INFAK + BSI (KIRI) & KOTAK SOSIAL MEDIA (KANAN) */}
-          <div className="shrink-0 flex flex-col sm:flex-row sm:items-start gap-2.5 xl:gap-3 2xl:gap-3.5 min-w-0">
-            {/* KARTU QRIS INFAK: LABEL DI ATAS, BARCODE TENGAH, LOGO BSI DI BAWAH */}
-            <div className="w-full sm:flex-1 min-w-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-2.5 2xl:px-4 2xl:py-3 shadow-xl flex flex-col items-center justify-center">
-              <div
-                className="flex flex-col items-center mx-auto max-w-full"
-                style={{ width: "clamp(8.5rem, 22vh, 15.5rem)" }}
-              >
-                <span className="mb-1.5 2xl:mb-2 text-center text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
-                  Pindai untuk infak
-                </span>
+          {/* KARTU GABUNGAN: QRIS INFAK + BSI (KIRI) | GARIS TIPIS | INFO SOSIAL MEDIA (KANAN, CENTER DENGAN QR) */}
+          <div className="shrink-0 w-full bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3.5 py-3 sm:px-4 sm:py-3 2xl:px-6 2xl:py-4 shadow-xl grid grid-cols-1 sm:grid-cols-[auto_1px_minmax(0,auto)] sm:grid-rows-[auto_auto_auto] sm:justify-center items-center sm:items-stretch sm:gap-x-4 xl:gap-x-5 2xl:gap-x-7">
+            {/* Label atas QR */}
+            <span className="justify-self-center sm:col-start-1 sm:row-start-1 mb-1.5 2xl:mb-2 text-center text-xs xl:text-[0.8rem] 2xl:text-[0.95rem] font-semibold text-[#0B2545] tracking-[0.03em] whitespace-nowrap leading-tight">
+              Pindai untuk infak
+            </span>
 
-                <div className="w-full aspect-square bg-white p-2 2xl:p-2.5 rounded-2xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center">
-                  <img
-                    src="/qris-infak.png"
-                    alt="QRIS Infak Masjid Asy-Syifa'"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-
-                <div className="w-full mt-2 2xl:mt-2.5 flex items-center justify-center">
-                  <img
-                    src="/logo-bsi.png"
-                    alt="Bank Syariah Indonesia"
-                    className="block w-full h-auto object-contain object-center"
-                    style={{ maxHeight: "clamp(3.25rem, 9vh, 6.25rem)" }}
-                  />
-                </div>
-              </div>
+            {/* Barcode QRIS (border background putih tipis) */}
+            <div
+              className="justify-self-center sm:col-start-1 sm:row-start-2 sm:self-center aspect-square bg-white p-1 2xl:p-1.5 rounded-xl shadow-lg border border-[#8CC0EB]/60 flex items-center justify-center max-w-full"
+              style={{ width: "clamp(8.5rem, 22vh, 15.5rem)" }}
+            >
+              <img
+                src="/qris-infak.png"
+                alt="QRIS Infak Masjid Asy-Syifa'"
+                className="w-full h-full object-contain rounded-lg"
+              />
             </div>
 
-            {/* KARTU SOSIAL MEDIA (RATA KIRI, UKURAN PAS MENGIKUTI TEKS, TANPA TITIK DUA) */}
-            <div className="w-fit max-w-full sm:max-w-[60%] xl:max-w-[64%] 2xl:max-w-none shrink-0 bg-[#FFEBCC]/80 backdrop-blur-md border border-[#8CC0EB]/80 rounded-2xl px-3 py-2.5 sm:px-3.5 sm:py-3 2xl:px-4 2xl:py-3.5 shadow-xl flex flex-col justify-start min-w-0">
+            {/* Logo BSI di bawah QR */}
+            <div
+              className="justify-self-center sm:col-start-1 sm:row-start-3 mt-2 2xl:mt-2.5 flex items-center justify-center max-w-full"
+              style={{ width: "clamp(8.5rem, 22vh, 15.5rem)" }}
+            >
+              <img
+                src="/logo-bsi.png"
+                alt="Bank Syariah Indonesia"
+                className="block w-full h-auto object-contain object-center"
+                style={{ maxHeight: "clamp(3.25rem, 9vh, 6.25rem)" }}
+              />
+            </div>
+
+            {/* Garis tipis pemisah */}
+            <div
+              aria-hidden="true"
+              className="w-full h-px my-3 sm:my-0 sm:w-px sm:h-auto sm:col-start-2 sm:row-start-1 sm:row-span-3 sm:self-stretch bg-[#0B2545]/15"
+            />
+
+            {/* Info Sosial Media (rata kiri, center secara vertikal dengan QR code, tanpa titik dua) */}
+            <div className="justify-self-center sm:justify-self-start sm:col-start-3 sm:row-start-2 sm:self-center flex flex-col items-start justify-center min-w-0 max-w-full">
               <div
                 className="text-left font-bold text-[#1B5E94] mb-1.5 2xl:mb-2 leading-tight tracking-[0.02em]"
                 style={{
@@ -904,7 +911,7 @@ export default function MasjidDisplayPage() {
               </div>
 
               <div
-                className="flex flex-col gap-1.5 xl:gap-2 2xl:gap-2.5"
+                className="flex flex-col gap-1.5 xl:gap-2 2xl:gap-2.5 min-w-0 max-w-full"
                 style={{ fontSize: "clamp(0.69rem, 0.91vw, 1.04rem)" }}
               >
                 {SOCIAL_MEDIA_LIST.map((sos) => (
