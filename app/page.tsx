@@ -721,13 +721,22 @@ export default function MasjidDisplayPage() {
         className="fixed inset-0 z-0 bg-[#FFF9D2]/20"
       />
 
-      {/* HEADER */}
-      <header className="relative z-10 flex items-center justify-between px-4 lg:px-6 pt-2 pb-2 2xl:pb-3 bg-gradient-to-b from-[#8CC0EB]/85 via-[#8CC0EB]/45 to-transparent">
+      {/* HEADER — posisi logo & ketebalan overlay disesuaikan proporsional untuk mode fullscreen */}
+      <header
+        className="relative z-10 shrink-0 flex items-center justify-between px-4 lg:px-6 2xl:px-8"
+        style={{
+          paddingTop: "clamp(0.85rem, 2.5vh, 2.25rem)",
+          paddingBottom: "clamp(0.85rem, 2.4vh, 2.1rem)",
+          background:
+            "linear-gradient(to bottom, rgba(140, 192, 235, 0.88) 0%, rgba(140, 192, 235, 0.56) 55%, rgba(140, 192, 235, 0) 100%)",
+        }}
+      >
         <div className="flex items-center shrink-0">
           <img
             src="/logo-masjid.png"
             alt="Logo Masjid Asy-Syifa' Muhammadiyah Lamongan"
-            className="h-12 sm:h-14 lg:h-16 2xl:h-20 w-auto object-contain mix-blend-multiply"
+            className="w-auto object-contain mix-blend-multiply"
+            style={{ height: "clamp(3rem, 7vh, 5.25rem)" }}
           />
         </div>
 
@@ -740,8 +749,14 @@ export default function MasjidDisplayPage() {
         </button>
       </header>
 
-      {/* KONTEN UTAMA */}
-      <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 2xl:gap-4 px-4 pt-1 pb-2 min-h-0">
+      {/* KONTEN UTAMA — padding bawah lebih lega agar tidak terlalu dekat dengan jadwal sholat */}
+      <main
+        className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 2xl:gap-5 px-4 lg:px-6 2xl:px-8 min-h-0"
+        style={{
+          paddingTop: "clamp(0.4rem, 1.2vh, 1.25rem)",
+          paddingBottom: "clamp(1.25rem, 3.6vh, 3.25rem)",
+        }}
+      >
         {/* AREA POSTER & VIDEO (7 KOLOM) — TANPA JUDUL, TANPA BORDER, TANPA BAR ATAS/BAWAH */}
         <section className="lg:col-span-7 flex items-center justify-center min-h-[16rem] lg:min-h-0">
           <div
@@ -823,9 +838,9 @@ export default function MasjidDisplayPage() {
         </section>
 
         {/* PANEL KANAN (5 KOLOM): SALDO KAS + [QRIS & BSI | SOSIAL MEDIA] */}
-        <aside className="lg:col-span-5 flex flex-col justify-center gap-3 xl:gap-3.5 2xl:gap-4 min-h-0">
+        <aside className="lg:col-span-5 flex flex-col justify-center gap-2.5 xl:gap-3 2xl:gap-4 min-h-0">
           {/* KARTU SALDO KAS MASJID */}
-          <div className="shrink-0 flex flex-col justify-center bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/75 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 xl:px-6 xl:py-4 2xl:px-7 2xl:py-5 shadow-xl">
+          <div className="shrink-0 flex flex-col justify-center bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/75 rounded-2xl px-4 py-2.5 sm:px-5 sm:py-3 xl:px-6 xl:py-3.5 2xl:px-7 2xl:py-4 shadow-xl">
             <div className="flex items-center gap-2.5 2xl:gap-3 text-[#1B5E94]">
               <div className="w-7 h-7 2xl:w-8 2xl:h-8 rounded-lg bg-[#1B5E94]/10 border border-[#1B5E94]/20 flex items-center justify-center shrink-0">
                 <Wallet className="w-4 h-4 2xl:w-[1.12rem] 2xl:h-[1.12rem]" />
@@ -835,18 +850,24 @@ export default function MasjidDisplayPage() {
               </span>
             </div>
 
-            <div className="text-[1.85rem] sm:text-3xl lg:text-[2.1rem] xl:text-[2.38rem] 2xl:text-[3.25rem] font-sans font-bold text-[#0B2545] mt-2 lg:mt-2 xl:mt-2.5 2xl:mt-3 leading-none tracking-[-0.03em] tabular-nums break-words">
+            <div
+              className="font-sans font-bold text-[#0B2545] mt-1.5 2xl:mt-2.5 leading-none tracking-[-0.03em] tabular-nums break-words"
+              style={{ fontSize: "clamp(1.65rem, 4.4vh, 3.1rem)" }}
+            >
               {formatRupiah(ringkasanKas.saldoAkhir)}
             </div>
 
-            <div className="w-full h-px bg-gradient-to-r from-[#1B5E94]/25 via-[#0B2545]/12 to-transparent my-2 lg:my-2.5 xl:my-2.5 2xl:my-3.5" />
+            <div className="w-full h-px bg-gradient-to-r from-[#1B5E94]/25 via-[#0B2545]/12 to-transparent my-1.5 xl:my-2 2xl:my-3" />
 
             <div className="grid grid-cols-2 gap-4 xl:gap-6 2xl:gap-8">
               <div className="min-w-0">
                 <div className="text-[11px] xl:text-[0.78rem] 2xl:text-[0.95rem] font-medium text-[#334E68] uppercase tracking-[0.08em] leading-tight">
                   Total Pemasukan
                 </div>
-                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.62rem] font-semibold text-[#047857] mt-1 2xl:mt-1.5 leading-tight tracking-[-0.015em] tabular-nums break-words">
+                <div
+                  className="font-semibold text-[#047857] mt-0.5 2xl:mt-1 leading-tight tracking-[-0.015em] tabular-nums break-words"
+                  style={{ fontSize: "clamp(0.95rem, 2.2vh, 1.55rem)" }}
+                >
                   + {formatRupiah(ringkasanKas.totalMasuk)}
                 </div>
               </div>
@@ -855,7 +876,10 @@ export default function MasjidDisplayPage() {
                 <div className="text-[11px] xl:text-[0.78rem] 2xl:text-[0.95rem] font-medium text-[#334E68] uppercase tracking-[0.08em] leading-tight">
                   Total Debet / Keluar
                 </div>
-                <div className="text-[1rem] sm:text-base lg:text-[1.1rem] xl:text-[1.25rem] 2xl:text-[1.62rem] font-semibold text-[#B91C1C] mt-1 2xl:mt-1.5 leading-tight tracking-[-0.015em] tabular-nums break-words">
+                <div
+                  className="font-semibold text-[#B91C1C] mt-0.5 2xl:mt-1 leading-tight tracking-[-0.015em] tabular-nums break-words"
+                  style={{ fontSize: "clamp(0.95rem, 2.2vh, 1.55rem)" }}
+                >
                   − {formatRupiah(ringkasanKas.totalDebet)}
                 </div>
               </div>
@@ -863,11 +887,11 @@ export default function MasjidDisplayPage() {
           </div>
 
           {/* KARTU GABUNGAN: QRIS INFAK + BSI (KIRI, CENTER) | GARIS TIPIS | INFO SOSIAL MEDIA (KANAN, CENTER) */}
-          <div className="shrink-0 w-full bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/75 rounded-2xl p-3.5 sm:px-4 sm:py-3.5 xl:px-5 xl:py-4 2xl:px-6 2xl:py-4 shadow-xl flex flex-col sm:flex-row items-stretch">
+          <div className="shrink-0 w-full bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/75 rounded-2xl p-3 sm:px-4 sm:py-3 xl:px-5 xl:py-3.5 2xl:px-6 2xl:py-4 shadow-xl flex flex-col sm:flex-row items-stretch">
             {/* KOTAK KIRI: LABEL + QR CODE + LOGO BSI (CENTER HORIZONTAL & VERTIKAL) */}
             <div className="flex flex-col items-center justify-center text-center sm:w-[39%] shrink-0 px-2 sm:pl-0 sm:pr-3.5 xl:pr-5 2xl:pr-6">
               <span
-                className="mb-1.5 2xl:mb-2 text-center font-semibold text-[#1B5E94] tracking-[0.025em] whitespace-nowrap leading-tight"
+                className="mb-1 2xl:mb-1.5 text-center font-semibold text-[#1B5E94] tracking-[0.025em] whitespace-nowrap leading-tight"
                 style={{
                   ...SERIF_STYLE,
                   fontSize: "clamp(0.8rem, 0.96vw, 1.15rem)",
@@ -878,7 +902,7 @@ export default function MasjidDisplayPage() {
 
               <div
                 className="aspect-square bg-white p-1 2xl:p-1.5 rounded-xl shadow-md ring-1 ring-[#1B5E94]/15 flex items-center justify-center max-w-full"
-                style={{ width: "min(100%, clamp(7.25rem, 19.5vh, 14.5rem))" }}
+                style={{ width: "min(100%, clamp(6.5rem, 19vh, 14.5rem))" }}
               >
                 <img
                   src="/qris-infak.png"
@@ -888,14 +912,14 @@ export default function MasjidDisplayPage() {
               </div>
 
               <div
-                className="mt-2 2xl:mt-2.5 flex items-center justify-center max-w-full"
-                style={{ width: "min(100%, clamp(7.25rem, 19.5vh, 14.5rem))" }}
+                className="mt-1.5 2xl:mt-2 flex items-center justify-center max-w-full"
+                style={{ width: "min(100%, clamp(6.5rem, 19vh, 14.5rem))" }}
               >
                 <img
                   src="/logo-bsi.png"
                   alt="Bank Syariah Indonesia"
                   className="block w-full h-auto object-contain object-center"
-                  style={{ maxHeight: "clamp(2.85rem, 8vh, 5.5rem)" }}
+                  style={{ maxHeight: "clamp(2.25rem, 6.6vh, 5rem)" }}
                 />
               </div>
             </div>
@@ -906,39 +930,23 @@ export default function MasjidDisplayPage() {
               className="w-full h-px my-3 bg-gradient-to-r from-transparent via-[#1B5E94]/30 to-transparent sm:my-0 sm:w-px sm:h-auto sm:self-stretch sm:bg-gradient-to-b shrink-0"
             />
 
-            {/* KOTAK KANAN: INFO SOSIAL MEDIA (BLOK CENTER HORIZONTAL & VERTIKAL) */}
+            {/* KOTAK KANAN: INFO SOSIAL MEDIA (CENTER HORIZONTAL & VERTIKAL, TANPA JUDUL) */}
             <div className="flex-1 min-w-0 flex flex-col items-center justify-center px-2 sm:pl-3.5 sm:pr-0 xl:pl-5 2xl:pl-6">
-              <div className="flex flex-col items-center max-w-full">
-                <div
-                  className="text-center font-semibold text-[#1B5E94] tracking-[0.03em] leading-tight"
-                  style={{
-                    ...SERIF_STYLE,
-                    fontSize: "clamp(0.88rem, 1.06vw, 1.28rem)",
-                  }}
-                >
-                  Find us on
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="w-10 h-[1.5px] rounded-full bg-[#1B5E94]/35 mt-1 mb-2.5 xl:mb-3"
-                />
-
-                <div
-                  className="flex flex-col items-start gap-2 xl:gap-2.5 2xl:gap-3 max-w-full"
-                  style={{ fontSize: "clamp(0.68rem, 0.85vw, 1.06rem)" }}
-                >
-                  {SOCIAL_MEDIA_LIST.map((sos) => (
-                    <div
-                      key={sos.key}
-                      className="flex items-center gap-2 xl:gap-2.5 leading-snug min-w-0 max-w-full"
-                    >
-                      <SocialIcon type={sos.key} />
-                      <span className="text-[#0B2545]/95 font-medium tracking-[-0.005em] text-left min-w-0 break-all sm:break-normal lg:whitespace-nowrap">
-                        {sos.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              <div
+                className="flex flex-col items-start gap-2.5 xl:gap-3 2xl:gap-3.5 max-w-full"
+                style={{ fontSize: "clamp(0.72rem, 0.9vw, 1.1rem)" }}
+              >
+                {SOCIAL_MEDIA_LIST.map((sos) => (
+                  <div
+                    key={sos.key}
+                    className="flex items-center gap-2.5 xl:gap-3 leading-snug min-w-0 max-w-full"
+                  >
+                    <SocialIcon type={sos.key} />
+                    <span className="text-[#0B2545]/95 font-medium tracking-[-0.005em] text-left min-w-0 break-all sm:break-normal lg:whitespace-nowrap">
+                      {sos.label}
+                    </span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -946,7 +954,7 @@ export default function MasjidDisplayPage() {
       </main>
 
       {/* BAR JADWAL SHOLAT */}
-      <section className="relative z-10 px-4 pb-2">
+      <section className="relative z-10 shrink-0 px-4 lg:px-6 2xl:px-8 pb-2 2xl:pb-2.5">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 2xl:gap-3">
           {[
             { nama: "Subuh", waktu: jadwal?.subuh || "--:--" },
@@ -985,7 +993,7 @@ export default function MasjidDisplayPage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="relative z-10 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-1.5">
+      <footer className="relative z-10 shrink-0 flex items-stretch justify-between bg-gradient-to-t from-[#8CC0EB]/90 via-[#8CC0EB]/70 to-transparent pt-1.5">
         <div className="shrink-0 flex flex-col justify-center bg-gradient-to-t from-[#1B5E94]/35 via-[#1B5E94]/20 to-transparent px-4 sm:px-6 lg:px-8 pt-3 pb-2.5 leading-tight">
           <div className="text-xs sm:text-sm lg:text-base xl:text-lg 2xl:text-[1.32rem] font-semibold tracking-[-0.005em] text-[#0B2545] whitespace-nowrap">
             {now ? formatMasehiLengkap(now) : "Memuat tanggal..."}
