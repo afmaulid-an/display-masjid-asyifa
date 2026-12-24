@@ -22,6 +22,7 @@ import { Maximize, Wallet } from "lucide-react";
 // Kalibrasi geser horizontal (px) untuk logo BSI jika diperlukan.
 // Angka negatif = geser ke kiri (mendekat ke QR), positif = geser ke kanan.
 const GESER_KIRI_BSI = "0px";
+const DURASI_RUNNING_TEXT = "50s";
 
 function formatTanggalLokal(date: Date): string {
   const tahun = date.getFullYear();
