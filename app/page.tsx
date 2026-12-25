@@ -27,6 +27,164 @@ const DEFAULT_KECEPATAN_RUNNING_TEXT = 60;
 const CACHE_RUNNING_TEXT_KEY = "cache_running_text_v1";
 const CACHE_KECEPATAN_RT_KEY = "cache_kecepatan_rt_v1";
 
+// Konfigurasi Cache API lokal untuk video MP4 (hemat egress Supabase)
+const VIDEO_CACHE_NAME = "masjid-video-cache-v1";
+const MAX_CACHE_FILE_BYTES = 55 * 1024 * 1024; // 55 MB (aman untuk batas upload 50 MB Supabase)
+const CACHE_RETRY_COOLDOWN_MS = 5 * 60 * 1000; // jeda 5 menit jika unduhan cache gagal
+const VIDEO_STORAGE_PREFIX = "mp4_pos_";
+
+const inFlightVideoDownloads = new Map<string, Promise<boolean>>();
+const failedCacheUntil = new Map<string, number>();
+const nonCacheableUrls = new Set<string>();
+
+function normalizeCacheKey(url: string): string {
+  if (typeof window === "undefined") return url;
+  try {
+    return new URL(url, window.location.href).href;
+  } catch {
+    return url;
+  }
+}
+
+function canUseCacheApi(): boolean {
+  return typeof window !== "undefined" && "caches" in window;
+}
+
+function requestPersistentStorage(): void {
+  if (typeof navigator === "undefined" || !navigator.storage?.persist) return;
+  navigator.storage.persist().catch(() => {
+    // abaikan jika browser tidak mengizinkan
+  });
+}
+
+async function readCachedVideoResponse(url: string): Promise<Response | null> {
+  if (!canUseCacheApi()) return null;
+  try {
+    const key = normalizeCacheKey(url);
+    const cache = await window.caches.open(VIDEO_CACHE_NAME);
+    const match = await cache.match(key);
+    return match || null;
+  } catch {
+    return null;
+  }
+}
+
+async function deleteCachedVideo(url: string): Promise<void> {
+  if (!canUseCacheApi()) return;
+  try {
+    const key = normalizeCacheKey(url);
+    const cache = await window.caches.open(VIDEO_CACHE_NAME);
+    await cache.delete(key);
+  } catch {
+    // abaikan
+  }
+}
+
+async function ensureVideoCached(url: string): Promise<boolean> {
+  const cleanUrl = (url || "").trim();
+  if (!cleanUrl || !canUseCacheApi()) return false;
+
+  const key = normalizeCacheKey(cleanUrl);
+  if (nonCacheableUrls.has(key)) return false;
+
+  const existingHit = await readCachedVideoResponse(key);
+  if (existingHit) return true;
+
+  const retryAfter = failedCacheUntil.get(key) || 0;
+  if (Date.now() < retryAfter) return false;
+
+  const inFlight = inFlightVideoDownloads.get(key);
+  if (inFlight) return inFlight;
+
+  const downloadPromise = (async (): Promise<boolean> => {
+    try {
+      const res = await fetch(key, { mode: "cors", credentials: "omit" });
+      if (res.type === "opaque" || res.status !== 200) {
+        res.body?.cancel?.().catch(() => {});
+        failedCacheUntil.set(key, Date.now() + CACHE_RETRY_COOLDOWN_MS);
+        return false;
+      }
+
+      const contentLength = Number(res.headers.get("content-length") || "0");
+      if (contentLength > MAX_CACHE_FILE_BYTES) {
+        res.body?.cancel?.().catch(() => {});
+        nonCacheableUrls.add(key);
+        return false;
+      }
+
+      const contentType = (res.headers.get("content-type") || "").toLowerCase();
+      const isVideoType =
+        contentType.startsWith("video/") ||
+        contentType.includes("octet-stream") ||
+        contentType === "";
+      if (!isVideoType) {
+        res.body?.cancel?.().catch(() => {});
+        nonCacheableUrls.add(key);
+        return false;
+      }
+
+      if (navigator.storage?.estimate) {
+        try {
+          const est = await navigator.storage.estimate();
+          const quota = est.quota || 0;
+          const usage = est.usage || 0;
+          const estimatedNeed =
+            (contentLength > 0 ? contentLength : 20 * 1024 * 1024) +
+            20 * 1024 * 1024;
+          if (quota > 0 && quota - usage < estimatedNeed) {
+            res.body?.cancel?.().catch(() => {});
+            nonCacheableUrls.add(key);
+            return false;
+          }
+        } catch {
+          // abaikan jika estimate tidak tersedia
+        }
+      }
+
+      const cache = await window.caches.open(VIDEO_CACHE_NAME);
+      await cache.put(key, res);
+      failedCacheUntil.delete(key);
+      return true;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "QuotaExceededError") {
+        nonCacheableUrls.add(key);
+      } else {
+        failedCacheUntil.set(key, Date.now() + CACHE_RETRY_COOLDOWN_MS);
+      }
+      return false;
+    } finally {
+      inFlightVideoDownloads.delete(key);
+    }
+  })();
+
+  inFlightVideoDownloads.set(key, downloadPromise);
+  return downloadPromise;
+}
+
+async function cleanupOldVideoCache(activeUrls: string[]): Promise<void> {
+  if (!canUseCacheApi()) return;
+  try {
+    const keepSet = new Set<string>();
+    activeUrls.forEach((u) => {
+      const clean = (u || "").trim();
+      if (clean) keepSet.add(normalizeCacheKey(clean));
+    });
+    inFlightVideoDownloads.forEach((_, key) => {
+      keepSet.add(key);
+    });
+
+    const cache = await window.caches.open(VIDEO_CACHE_NAME);
+    const keys = await cache.keys();
+    await Promise.all(
+      keys
+        .filter((req) => !keepSet.has(normalizeCacheKey(req.url)))
+        .map((req) => cache.delete(req))
+    );
+  } catch {
+    // abaikan
+  }
+}
+
 type SocialKey = "instagram" | "facebook" | "youtube" | "tiktok" | "website";
 
 const SOCIAL_MEDIA_LIST: { key: SocialKey; label: string }[] = [
@@ -353,33 +511,92 @@ function RunningTextMarquee({
 function Mp4SlidePlayer({
   mediaId,
   url,
-  isActive,
 }: {
   mediaId: string;
   url: string;
-  isActive: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const lastSavedSecRef = useRef(-1);
-  const storageKey = "mp4_pos_" + mediaId;
+  const storageKey = VIDEO_STORAGE_PREFIX + mediaId;
+
+  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const [isBlobSource, setIsBlobSource] = useState<boolean>(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+
+  const savePosition = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.currentTime) || video.currentTime <= 0) {
+      return;
+    }
+    try {
+      localStorage.setItem(storageKey, String(video.currentTime));
+    } catch {
+      // abaikan jika storage tidak tersedia
+    }
+  }, [storageKey]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (isActive) {
-      video.muted = true;
-      video.play().catch(() => {});
-    } else {
-      if (Number.isFinite(video.currentTime) && video.currentTime > 0) {
-        try {
-          localStorage.setItem(storageKey, String(video.currentTime));
-        } catch {
-          // abaikan jika storage tidak tersedia
+    const cleanUrl = (url || "").trim();
+    if (!cleanUrl) {
+      setStatus("error");
+      return;
+    }
+
+    let cancelled = false;
+    let createdBlobUrl: string | null = null;
+
+    setStatus("loading");
+    setVideoSrc(null);
+    setIsBlobSource(false);
+
+    const resolveSource = async () => {
+      // 1. Cek Cache API lokal terlebih dahulu (0 egress Supabase)
+      let cachedRes = await readCachedVideoResponse(cleanUrl);
+      if (cancelled) return;
+
+      // 2. Jika belum ada di cache lokal, unduh sekali lalu simpan ke Cache API
+      if (!cachedRes) {
+        const cachedOk = await ensureVideoCached(cleanUrl);
+        if (cancelled) return;
+        if (cachedOk) {
+          cachedRes = await readCachedVideoResponse(cleanUrl);
+          if (cancelled) return;
         }
       }
-      video.pause();
-    }
-  }, [isActive, storageKey]);
+
+      if (cachedRes) {
+        try {
+          const blob = await cachedRes.blob();
+          if (cancelled) return;
+          createdBlobUrl = URL.createObjectURL(blob);
+          setVideoSrc(createdBlobUrl);
+          setIsBlobSource(true);
+          setStatus("ready");
+          return;
+        } catch {
+          // jika blob gagal dibaca, hapus entri rusak dan lanjut fallback streaming
+          await deleteCachedVideo(cleanUrl);
+        }
+      }
+
+      // 3. Fallback ke streaming langsung jika Cache API tidak tersedia/gagal
+      if (!cancelled) {
+        setVideoSrc(cleanUrl);
+        setIsBlobSource(false);
+        setStatus("ready");
+      }
+    };
+
+    resolveSource();
+
+    return () => {
+      cancelled = true;
+      savePosition();
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
+    };
+  }, [url, savePosition]);
 
   const handleLoadedMetadata = () => {
     const video = videoRef.current;
@@ -397,47 +614,69 @@ function Mp4SlidePlayer({
     } catch {
       // abaikan jika storage tidak tersedia
     }
-    if (isActive) {
-      video.muted = true;
-      video.play().catch(() => {});
-    }
+    video.muted = true;
+    video.play().catch(() => {});
   };
 
   const handleTimeUpdate = () => {
     const video = videoRef.current;
-    if (!video || !isActive) return;
+    if (!video) return;
     const sec = Math.floor(video.currentTime);
     if (Number.isFinite(sec) && sec > 0 && sec !== lastSavedSecRef.current) {
       lastSavedSecRef.current = sec;
-      try {
-        localStorage.setItem(storageKey, String(video.currentTime));
-      } catch {
-        // abaikan jika storage tidak tersedia
-      }
+      savePosition();
     }
   };
 
-  const wrapperClass =
-    "absolute inset-0 w-full h-full bg-transparent pointer-events-none flex items-center justify-center rounded-2xl overflow-hidden " +
-    (isActive ? "z-20" : "z-0");
+  const handleVideoError = () => {
+    if (isBlobSource) {
+      const cleanUrl = (url || "").trim();
+      nonCacheableUrls.add(normalizeCacheKey(cleanUrl));
+      deleteCachedVideo(cleanUrl);
+      setIsBlobSource(false);
+      setVideoSrc(cleanUrl);
+      setStatus("ready");
+    } else {
+      setStatus("error");
+    }
+  };
 
   return (
-    <div
-      aria-hidden={!isActive}
-      className={wrapperClass}
-      style={{ opacity: isActive ? 1 : 0.001 }}
-    >
-      <video
-        ref={videoRef}
-        src={url}
-        muted
-        loop
-        playsInline
-        preload="auto"
-        onLoadedMetadata={handleLoadedMetadata}
-        onTimeUpdate={handleTimeUpdate}
-        className="w-full h-full object-contain pointer-events-none rounded-2xl"
-      />
+    <div className="absolute inset-0 z-20 w-full h-full bg-transparent pointer-events-none flex items-center justify-center rounded-2xl overflow-hidden">
+      {status === "loading" && (
+        <div className="flex flex-col items-center justify-center gap-2.5 bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/75 rounded-2xl px-6 py-4 shadow-lg text-[#0B2545]">
+          <div className="w-7 h-7 rounded-full border-[3px] border-[#1B5E94]/25 border-t-[#1B5E94] animate-spin" />
+          <span className="text-xs sm:text-sm font-medium tracking-[0.01em] text-[#103766]">
+            Menyiapkan video ke memori lokal...
+          </span>
+        </div>
+      )}
+
+      {status === "error" && (
+        <div className="flex flex-col items-center justify-center gap-1 bg-[#0B2545]/60 backdrop-blur-sm rounded-2xl px-6 py-4 text-center text-[#FFF9D2]">
+          <span className="text-sm font-semibold">Video sedang tidak tersedia</span>
+          <span className="text-xs text-white/80">
+            Menunggu koneksi atau pergantian slide berikutnya.
+          </span>
+        </div>
+      )}
+
+      {status === "ready" && videoSrc && (
+        <video
+          ref={videoRef}
+          src={videoSrc}
+          muted
+          autoPlay
+          loop
+          playsInline
+          preload="auto"
+          onLoadedMetadata={handleLoadedMetadata}
+          onTimeUpdate={handleTimeUpdate}
+          onPause={savePosition}
+          onError={handleVideoError}
+          className="w-full h-full object-contain pointer-events-none rounded-2xl"
+        />
+      )}
     </div>
   );
 }
@@ -464,11 +703,13 @@ export default function MasjidDisplayPage() {
     DEFAULT_KECEPATAN_RUNNING_TEXT
   );
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
+  const [hasLoadedMedia, setHasLoadedMedia] = useState<boolean>(false);
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
   const [jadwal, setJadwal] = useState<JadwalSholatHarian | null>(null);
 
   const [now, setNow] = useState<Date | null>(null);
   const [slideIndex, setSlideIndex] = useState(0);
+  const [lastActiveYtId, setLastActiveYtId] = useState<string | null>(null);
   const [iqomahMode, setIqomahMode] = useState<{
     aktif: boolean;
     sholat: string;
@@ -534,7 +775,10 @@ export default function MasjidDisplayPage() {
         // abaikan
       }
     }
-    if (resMed.data) setMediaList(resMed.data);
+    if (!resMed.error && Array.isArray(resMed.data)) {
+      setMediaList(resMed.data);
+      setHasLoadedMedia(true);
+    }
     if (resKas.data) setTransaksi(resKas.data);
   }, []);
 
@@ -611,6 +855,37 @@ export default function MasjidDisplayPage() {
     [mediaList]
   );
 
+  const mp4CacheKey = useMemo(
+    () =>
+      mp4Videos
+        .map((m) => (m.url_media || "").trim())
+        .filter((u) => u.length > 0)
+        .join("||"),
+    [mp4Videos]
+  );
+
+  // Sinkronkan Cache API lokal: bersihkan video lama & pra-unduh berurutan satu per satu
+  useEffect(() => {
+    if (!hasLoadedMedia) return;
+    requestPersistentStorage();
+
+    const activeMp4Urls = mp4CacheKey ? mp4CacheKey.split("||") : [];
+    let cancelled = false;
+
+    const syncCache = async () => {
+      await cleanupOldVideoCache(activeMp4Urls);
+      for (const url of activeMp4Urls) {
+        if (cancelled) break;
+        await ensureVideoCached(url);
+      }
+    };
+
+    syncCache();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasLoadedMedia, mp4CacheKey]);
+
   useEffect(() => {
     if (mediaList.length <= 1) return;
     const currentMedia = mediaList[slideIndex % mediaList.length];
@@ -676,6 +951,19 @@ export default function MasjidDisplayPage() {
   const isActiveYouTube = activeMedia?.tipe === "youtube";
   const isActiveMp4 = activeMedia?.tipe === "video_mp4";
   const isActiveVideo = isActiveYouTube || isActiveMp4;
+
+  // Catat video YouTube terakhir yang aktif agar maksimal hanya 1 iframe hidup di memori
+  useEffect(() => {
+    if (isActiveYouTube && activeMedia) {
+      setLastActiveYtId(String(activeMedia.id));
+    }
+  }, [isActiveYouTube, activeMedia]);
+
+  const mountedYouTube = useMemo(() => {
+    if (isActiveYouTube && activeMedia) return activeMedia;
+    if (!lastActiveYtId) return null;
+    return youtubeVideos.find((yt) => String(yt.id) === lastActiveYtId) || null;
+  }, [isActiveYouTube, activeMedia, youtubeVideos, lastActiveYtId]);
 
   const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
   const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
@@ -765,32 +1053,25 @@ export default function MasjidDisplayPage() {
               (isActiveVideo ? "shadow-xl" : "")
             }
           >
-            {/* Keep-Alive YouTube */}
-            {youtubeVideos.map((yt) => {
-              const isYtActive = isActiveYouTube && activeMedia?.id === yt.id;
-              return (
-                <YouTubeSlidePlayer
-                  key={yt.id}
-                  mediaId={String(yt.id)}
-                  url={yt.url_media}
-                  judul={yt.judul}
-                  isActive={isYtActive}
-                />
-              );
-            })}
+            {/* Keep-Alive YouTube (dibatasi maksimal 1 iframe di memori agar ringan di TV) */}
+            {mountedYouTube && (
+              <YouTubeSlidePlayer
+                key={mountedYouTube.id}
+                mediaId={String(mountedYouTube.id)}
+                url={mountedYouTube.url_media}
+                judul={mountedYouTube.judul}
+                isActive={isActiveYouTube && activeMedia?.id === mountedYouTube.id}
+              />
+            )}
 
-            {/* Keep-Alive Video MP4 */}
-            {mp4Videos.map((mp4) => {
-              const isMp4Active = isActiveMp4 && activeMedia?.id === mp4.id;
-              return (
-                <Mp4SlidePlayer
-                  key={mp4.id}
-                  mediaId={String(mp4.id)}
-                  url={mp4.url_media}
-                  isActive={isMp4Active}
-                />
-              );
-            })}
+            {/* Video MP4 aktif (diputar dari Cache API lokal; hanya 1 decoder aktif) */}
+            {isActiveMp4 && activeMedia && (
+              <Mp4SlidePlayer
+                key={activeMedia.id}
+                mediaId={String(activeMedia.id)}
+                url={activeMedia.url_media}
+              />
+            )}
 
             {/* Slide Gambar (tanpa teks judul & tanpa bar gelap) / Fallback jika belum ada media */}
             {!isActiveVideo && (
