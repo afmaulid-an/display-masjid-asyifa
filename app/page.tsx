@@ -25,6 +25,10 @@ type PengaturanMasjidExt = PengaturanMasjid & {
   info_iqomah?: string | null;
 };
 
+type MediaDisplayExt = MediaDisplay & {
+  durasi_detik?: number | null;
+};
+
 const DEFAULT_KECEPATAN_RUNNING_TEXT = 60;
 const DEFAULT_TEKS_IQOMAH =
   "Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.";
@@ -713,7 +717,7 @@ export default function MasjidDisplayPage() {
   );
   const [teksIqomah, setTeksIqomah] = useState<string>(DEFAULT_TEKS_IQOMAH);
   const [infoIqomah, setInfoIqomah] = useState<string>("");
-  const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
+  const [mediaList, setMediaList] = useState<MediaDisplayExt[]>([]);
   const [hasLoadedMedia, setHasLoadedMedia] = useState<boolean>(false);
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
   const [jadwal, setJadwal] = useState<JadwalSholatHarian | null>(null);
@@ -813,7 +817,7 @@ export default function MasjidDisplayPage() {
       }
     }
     if (!resMed.error && Array.isArray(resMed.data)) {
-      setMediaList(resMed.data);
+      setMediaList(resMed.data as MediaDisplayExt[]);
       setHasLoadedMedia(true);
     }
     if (resKas.data) setTransaksi(resKas.data);
@@ -923,22 +927,37 @@ export default function MasjidDisplayPage() {
     };
   }, [hasLoadedMedia, mp4CacheKey]);
 
+  const activeIndex = mediaList.length > 0 ? slideIndex % mediaList.length : 0;
+  const activeMedia = mediaList.length > 0 ? mediaList[activeIndex] : null;
+  const activeMediaId = activeMedia ? String(activeMedia.id) : "";
+  const isActiveYouTube = activeMedia?.tipe === "youtube";
+  const isActiveMp4 = activeMedia?.tipe === "video_mp4";
+  const isActiveVideo = isActiveYouTube || isActiveMp4;
+
+  const defaultDurasiSlideDetik =
+    Number(settings.durasi_slide_detik) > 0
+      ? Number(settings.durasi_slide_detik)
+      : 15;
+
+  const durasiSlideAktifDetik = useMemo(() => {
+    if (!activeMedia) return defaultDurasiSlideDetik;
+    const rawCustom = Number(activeMedia.durasi_detik);
+    if (Number.isFinite(rawCustom) && rawCustom > 0) {
+      return Math.min(3600, Math.max(1, Math.round(rawCustom)));
+    }
+    return isActiveVideo
+      ? Math.max(defaultDurasiSlideDetik, 30)
+      : defaultDurasiSlideDetik;
+  }, [activeMedia, isActiveVideo, defaultDurasiSlideDetik]);
+
   useEffect(() => {
     if (mediaList.length <= 1) return;
-    const currentMedia = mediaList[slideIndex % mediaList.length];
-    const isVideo =
-      currentMedia?.tipe === "youtube" || currentMedia?.tipe === "video_mp4";
-
-    const durasiMs =
-      (isVideo
-        ? Math.max(settings.durasi_slide_detik, 30)
-        : settings.durasi_slide_detik) * 1000;
-    const interval = setTimeout(() => {
+    const timer = setTimeout(() => {
       setSlideIndex((prev) => (prev + 1) % mediaList.length);
-    }, durasiMs);
+    }, durasiSlideAktifDetik * 1000);
 
-    return () => clearTimeout(interval);
-  }, [slideIndex, mediaList, settings.durasi_slide_detik]);
+    return () => clearTimeout(timer);
+  }, [activeIndex, activeMediaId, mediaList.length, durasiSlideAktifDetik]);
 
   const ringkasanKas = useMemo(() => {
     let totalMasuk = 0;
@@ -982,12 +1001,6 @@ export default function MasjidDisplayPage() {
       document.exitFullscreen().catch(() => {});
     }
   };
-
-  const activeIndex = mediaList.length > 0 ? slideIndex % mediaList.length : 0;
-  const activeMedia = mediaList.length > 0 ? mediaList[activeIndex] : null;
-  const isActiveYouTube = activeMedia?.tipe === "youtube";
-  const isActiveMp4 = activeMedia?.tipe === "video_mp4";
-  const isActiveVideo = isActiveYouTube || isActiveMp4;
 
   // Catat video YouTube terakhir yang aktif agar maksimal hanya 1 iframe hidup di memori
   useEffect(() => {
