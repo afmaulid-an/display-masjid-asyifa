@@ -17,15 +17,22 @@ import {
 } from "@/lib/supabase";
 import { fetchJadwalKHGT, JadwalSholatHarian } from "@/lib/khgt";
 import YouTubeSlidePlayer from "@/components/YouTubeSlidePlayer";
-import { Maximize, Wallet } from "lucide-react";
+import { Maximize, Wallet, Info } from "lucide-react";
 
 type PengaturanMasjidExt = PengaturanMasjid & {
   kecepatan_running_text?: number | null;
+  teks_iqomah?: string | null;
+  info_iqomah?: string | null;
 };
 
 const DEFAULT_KECEPATAN_RUNNING_TEXT = 60;
+const DEFAULT_TEKS_IQOMAH =
+  "Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.";
+
 const CACHE_RUNNING_TEXT_KEY = "cache_running_text_v1";
 const CACHE_KECEPATAN_RT_KEY = "cache_kecepatan_rt_v1";
+const CACHE_TEKS_IQOMAH_KEY = "cache_teks_iqomah_v1";
+const CACHE_INFO_IQOMAH_KEY = "cache_info_iqomah_v1";
 
 // Konfigurasi Cache API lokal untuk video MP4 (hemat egress Supabase)
 const VIDEO_CACHE_NAME = "masjid-video-cache-v1";
@@ -696,12 +703,16 @@ export default function MasjidDisplayPage() {
     iqomah_isya: 10,
     durasi_slide_detik: 15,
     kecepatan_running_text: DEFAULT_KECEPATAN_RUNNING_TEXT,
+    teks_iqomah: DEFAULT_TEKS_IQOMAH,
+    info_iqomah: "",
   });
 
   const [runningTexts, setRunningTexts] = useState<RunningText[]>([]);
   const [kecepatanRunningText, setKecepatanRunningText] = useState<number>(
     DEFAULT_KECEPATAN_RUNNING_TEXT
   );
+  const [teksIqomah, setTeksIqomah] = useState<string>(DEFAULT_TEKS_IQOMAH);
+  const [infoIqomah, setInfoIqomah] = useState<string>("");
   const [mediaList, setMediaList] = useState<MediaDisplay[]>([]);
   const [hasLoadedMedia, setHasLoadedMedia] = useState<boolean>(false);
   const [transaksi, setTransaksi] = useState<TransaksiKas[]>([]);
@@ -716,7 +727,7 @@ export default function MasjidDisplayPage() {
     sisaDetik: number;
   }>({ aktif: false, sholat: "", sisaDetik: 0 });
 
-  // Baca cache lokal segera saat halaman dibuka supaya running text tidak menunggu jaringan
+  // Baca cache lokal segera saat halaman dibuka supaya running text & info iqomah tidak menunggu jaringan
   useEffect(() => {
     try {
       const cachedRun = localStorage.getItem(CACHE_RUNNING_TEXT_KEY);
@@ -729,6 +740,14 @@ export default function MasjidDisplayPage() {
       const cachedSpeed = Number(localStorage.getItem(CACHE_KECEPATAN_RT_KEY));
       if (Number.isFinite(cachedSpeed) && cachedSpeed >= 20 && cachedSpeed <= 200) {
         setKecepatanRunningText(cachedSpeed);
+      }
+      const cachedTeksIqomah = localStorage.getItem(CACHE_TEKS_IQOMAH_KEY);
+      if (cachedTeksIqomah !== null) {
+        setTeksIqomah(cachedTeksIqomah);
+      }
+      const cachedInfoIqomah = localStorage.getItem(CACHE_INFO_IQOMAH_KEY);
+      if (cachedInfoIqomah !== null) {
+        setInfoIqomah(cachedInfoIqomah);
       }
     } catch {
       // abaikan jika cache tidak valid / storage tidak tersedia
@@ -762,6 +781,24 @@ export default function MasjidDisplayPage() {
         setKecepatanRunningText(rawSpeed);
         try {
           localStorage.setItem(CACHE_KECEPATAN_RT_KEY, String(rawSpeed));
+        } catch {
+          // abaikan
+        }
+      }
+      if ("teks_iqomah" in dataSet) {
+        const val = dataSet.teks_iqomah ?? "";
+        setTeksIqomah(val);
+        try {
+          localStorage.setItem(CACHE_TEKS_IQOMAH_KEY, val);
+        } catch {
+          // abaikan
+        }
+      }
+      if ("info_iqomah" in dataSet) {
+        const val = dataSet.info_iqomah ?? "";
+        setInfoIqomah(val);
+        try {
+          localStorage.setItem(CACHE_INFO_IQOMAH_KEY, val);
         } catch {
           // abaikan
         }
@@ -967,9 +1004,11 @@ export default function MasjidDisplayPage() {
 
   const menitIqomah = String(Math.floor(iqomahMode.sisaDetik / 60)).padStart(2, "0");
   const detikIqomah = String(iqomahMode.sisaDetik % 60).padStart(2, "0");
+  const tampilTeksIqomah = teksIqomah.trim() || DEFAULT_TEKS_IQOMAH;
+  const tampilInfoIqomah = infoIqomah.trim();
 
   return iqomahMode.aktif ? (
-    <div className="relative min-h-screen w-screen flex flex-col items-center justify-center p-8 text-center overflow-hidden font-sans antialiased">
+    <div className="relative min-h-screen w-screen flex flex-col items-center justify-center p-6 sm:p-8 2xl:p-12 text-center overflow-hidden font-sans antialiased">
       <div
         aria-hidden="true"
         className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat"
@@ -980,19 +1019,32 @@ export default function MasjidDisplayPage() {
         className="fixed inset-0 z-0 bg-[#FFF9D2]/40 backdrop-blur-sm"
       />
 
-      <div className="relative z-10 flex flex-col items-center bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-3xl px-8 lg:px-14 2xl:px-20 py-8 2xl:py-12 shadow-2xl max-w-4xl">
+      <div className="relative z-10 w-full max-w-4xl 2xl:max-w-5xl flex flex-col items-center bg-[#FFEBCC]/85 backdrop-blur-md border border-[#8CC0EB]/80 rounded-3xl px-6 sm:px-10 lg:px-14 2xl:px-20 py-7 sm:py-9 2xl:py-12 shadow-2xl">
         <p
-          className="text-xl lg:text-2xl 2xl:text-4xl tracking-[0.03em] text-[#1B5E94] font-semibold mb-4"
+          className="text-xl sm:text-2xl lg:text-3xl 2xl:text-4xl tracking-[0.03em] text-[#1B5E94] font-semibold mb-3 sm:mb-4"
           style={SERIF_STYLE}
         >
           Menuju Iqomah Sholat {iqomahMode.sholat} — {settings.nama_masjid}
         </p>
-        <div className="text-7xl md:text-9xl 2xl:text-[10rem] font-sans font-bold text-[#FFF9D2] tracking-[-0.02em] tabular-nums my-4 bg-[#0B2545]/92 px-10 2xl:px-14 py-6 2xl:py-8 rounded-2xl border border-[#FFF9D2]/40 shadow-xl">
+
+        <div className="text-7xl sm:text-8xl md:text-9xl 2xl:text-[10rem] font-sans font-bold text-[#FFF9D2] tracking-[-0.02em] tabular-nums my-3 sm:my-4 bg-[#0B2545]/92 px-8 sm:px-12 2xl:px-16 py-5 sm:py-6 2xl:py-8 rounded-2xl border border-[#FFF9D2]/40 shadow-xl leading-none">
           {menitIqomah}:{detikIqomah}
         </div>
-        <p className="text-lg lg:text-xl 2xl:text-3xl text-[#0B2545]/90 font-normal leading-relaxed max-w-3xl mt-2 tracking-[0.005em]">
-          Mohon nonaktifkan atau senyapkan nada dering ponsel Anda demi kekhusyukan ibadah berjamaah.
+
+        <p className="text-base sm:text-lg lg:text-xl 2xl:text-[1.75rem] text-[#0B2545]/95 font-medium leading-relaxed max-w-3xl 2xl:max-w-4xl mt-3 tracking-[0.005em] whitespace-pre-line">
+          {tampilTeksIqomah}
         </p>
+
+        {tampilInfoIqomah && (
+          <div className="w-full max-w-3xl 2xl:max-w-4xl mt-4 sm:mt-5 2xl:mt-6 bg-[#1B5E94]/10 border border-[#1B5E94]/25 rounded-2xl px-5 py-3.5 sm:px-6 sm:py-4 2xl:px-8 2xl:py-5 shadow-inner flex items-start justify-center gap-3 text-left">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 2xl:w-9 2xl:h-9 rounded-full bg-[#1B5E94]/15 border border-[#1B5E94]/25 flex items-center justify-center shrink-0 mt-0.5 text-[#1B5E94]">
+              <Info className="w-4 h-4 sm:w-[1.15rem] sm:h-[1.15rem] 2xl:w-5 2xl:h-5" />
+            </div>
+            <p className="text-sm sm:text-base lg:text-lg 2xl:text-2xl text-[#0B2545] font-medium leading-relaxed tracking-[0.005em] whitespace-pre-line">
+              {tampilInfoIqomah}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   ) : (
