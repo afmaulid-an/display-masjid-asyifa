@@ -43,6 +43,15 @@ function cariFieldWaktu(
   return "--:--";
 }
 
+function isTeksHijriahValid(val: unknown): val is string {
+  if (typeof val !== "string") return false;
+  const bersih = val
+    .replace(/\s*\(?\bKHGT\b\)?\s*/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return bersih.length > 0 && bersih.toLowerCase() !== "kalender hijriah";
+}
+
 function ekstrakJadwalRekursif(
   node: unknown,
   tanggalISO: string,
@@ -54,10 +63,8 @@ function ekstrakJadwalRekursif(
     const cocokTanggal = node.find((item) => {
       if (!item || typeof item !== "object") return false;
       const rec = item as Record<string, unknown>;
-      return (
-        String(rec.date || rec.tanggal || rec.gregorian || "").startsWith(
-          tanggalISO
-        )
+      return String(rec.date || rec.tanggal || rec.gregorian || "").startsWith(
+        tanggalISO
       );
     });
     return (
@@ -122,6 +129,13 @@ export async function fetchJadwalKHGT(
 
     const timesObj = ekstrakJadwalRekursif(jsonSholat, tanggalISO) || {};
 
+    const kandidatHijriah = [
+      timesObj.hijri,
+      jsonCal?.data?.hijri_formatted,
+      timesObj.hijri_formatted,
+    ];
+    const hijriahValid = kandidatHijriah.find(isTeksHijriahValid)?.trim();
+
     const hasil: JadwalSholatHarian = {
       subuh: cariFieldWaktu(timesObj, ["subuh", "fajr", "shubuh"]),
       syuruq: cariFieldWaktu(timesObj, [
@@ -134,9 +148,7 @@ export async function fetchJadwalKHGT(
       ashar: cariFieldWaktu(timesObj, ["ashar", "asar", "asr"]),
       maghrib: cariFieldWaktu(timesObj, ["maghrib", "magrib"]),
       isya: cariFieldWaktu(timesObj, ["isya", "isha"]),
-      hijriah:
-        jsonCal?.data?.hijri_formatted ||
-        String(timesObj.hijri_formatted || "Kalender Hijriah KHGT"),
+      hijriah: hijriahValid || "Kalender Hijriah KHGT",
       masehi:
         jsonCal?.data?.masehi_formatted ||
         new Date(tanggalISO).toLocaleDateString("id-ID", {
@@ -148,7 +160,19 @@ export async function fetchJadwalKHGT(
     };
 
     if (typeof window !== "undefined" && hasil.subuh !== "--:--") {
-      localStorage.setItem(cacheKey, JSON.stringify(hasil));
+      let existingHijriValid = false;
+      const existingRaw = localStorage.getItem(cacheKey);
+      if (existingRaw) {
+        try {
+          const parsed = JSON.parse(existingRaw) as JadwalSholatHarian;
+          existingHijriValid = isTeksHijriahValid(parsed.hijriah);
+        } catch {
+          existingHijriValid = false;
+        }
+      }
+      if (hijriahValid || !existingHijriValid) {
+        localStorage.setItem(cacheKey, JSON.stringify(hasil));
+      }
     }
 
     return hasil;
